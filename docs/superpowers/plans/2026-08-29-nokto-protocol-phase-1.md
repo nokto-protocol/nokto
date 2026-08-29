@@ -1,0 +1,1689 @@
+# Nokto Protocol — Phase 1 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build the public Nokto protocol — `@nokto/schema`, the Compact contracts, and `@nokto/sdk` — to the point where a registered issuer's signed income claim can be received into a vault, composed to a principal, and disclosed to a verifier as a ZK proof that reveals nothing but the predicate result.
+
+**Architecture:** One deployed Compact contract assembled from modules. Accounts, income logs, vault positions, and compositions are commitments in `HistoricMerkleTree`s; amounts never touch the ledger. Aggregation is hierarchical — each account commits to a running aggregate, and a composition folds a child's already-committed aggregate upward in one bounded step, because Compact forbids recursion and unbounded loops.
+
+**Tech Stack:** Compact (Midnight), TypeScript, pnpm workspaces, Vitest, `@midnight-ntwrk/compact-runtime`.
+
+**Spec:** `docs/superpowers/specs/2026-08-29-nokto-protocol-design.md`
+
+## Global Constraints
+
+- **Everything committed here is published permanently.** No credentials, no real fixtures, no partner names, no commercial terms — in code, comments, or commit messages.
+- **`@nokto/schema` has zero runtime dependencies.** Strict semver; the signed-message layout is append-only and versioned independently.
+- **Authorization is never gated on `ownPublicKey()`.** It is prover-claimed and unbound to the signer. Use domain-separated derived identity: `persistentHash<Vector<2, Bytes<32>>>([pad(32, "<domain>"), sk])`.
+- **Every hash and commitment carries a distinct domain separator.** Commitment and nullifier domains must differ or the two are linkable.
+- **No ledger field ever holds an amount or a balance.** Shielded balances are not public; writing one publishes what shielding protects.
+- **Loop bounds and Merkle depths are compile-time constants.** `2 <= depth <= 32`.
+- **Verify by execution, never by recall.** Training data on Compact and the Midnight SDK is unreliable. Compile *and run*.
+- **Pin every `@midnight-ntwrk/*` version.** Re-run Task 1 after any toolchain bump.
+
+---
+
+### Task 1: Verify the five load-bearing Midnight assumptions
+
+The spec's §4 was verified from documentation and source only — no compiler was available when it was written. Nothing else in this plan may proceed until each assumption is confirmed by compiling **and running** code. If one fails, stop and revise the spec.
+
+**Files:**
+- Create: `spikes/verify/contracts/*.compact`, `spikes/verify/*.test.ts`
+- Create: `docs/verification/2026-08-29-assumptions.md`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces: a verification report; confirmed values for `MAX_DEPTH`, `MAX_FANIN`, and the Merkle depths used by every later task.
+
+- [ ] **Step 1: Install the toolchain and record versions**
+
+```bash
+# The compact CLI is not installed in this environment.
+compact --version || echo "NOT INSTALLED — install before continuing"
+compact check
+npm view @midnight-ntwrk/compact-runtime version
+npm view @midnight-ntwrk/midnight-js version
+```
+
+Record every version in `docs/verification/2026-08-29-assumptions.md`. These are the pins for the whole project.
+
+- [ ] **Step 2: Verify a contract can custody and conditionally release shielded value**
+
+Write `spikes/verify/contracts/vault.compact` with a `depositShielded` circuit calling `receiveShielded`, and a `withdrawShielded` circuit that asserts a derived-identity check before calling `sendShielded`. Compile it.
+
+```bash
+compact compile spikes/verify/contracts/vault.compact spikes/verify/managed/vault
+```
+
+Expected: compiles. Then run it and assert that withdrawal fails for a caller without the secret and succeeds for one with it.
+
+- [ ] **Step 3: Verify the delivery constraint**
+
+Confirm by execution that value sent to a party other than the transaction caller does not reach them usefully. This is the constraint that forces the pull model. Record the exact observed behaviour — if it has changed since the docs were written, the vault design may be simplifiable.
+
+- [ ] **Step 4: Verify bounded aggregation and find the real limits**
+
+Write a circuit with `for (const i of 0..N)` folding N committed aggregates. Compile at N = 2, 4, 8, 16, 32. Record compile time, and the proving time for each.
+
+```bash
+for n in 2 4 8 16 32; do echo "=== N=$n ==="; time compact compile spikes/verify/contracts/fold_$n.compact spikes/verify/managed/fold_$n; done
+```
+
+Expected: compiles at small N; time grows with N. **Pick `MAX_FANIN` from this data, not from taste.** Record the chosen value and the measurement that justifies it.
+
+- [ ] **Step 5: Verify in-circuit Schnorr signature verification**
+
+Confirm whether `jubjubSchnorrVerify` exists in the installed standard library:
+
+```bash
+compact compile spikes/verify/contracts/sig_stdlib.compact spikes/verify/managed/sig 2>&1 | head -20
+```
+
+If it compiles, use it and delete the polyfill task below. If not, port the `schnorr.compact` module from Midnight's ZK Loan tutorial and verify a signature produced off-chain by `@midnight-ntwrk/compact-runtime`'s signing helper round-trips successfully.
+
+- [ ] **Step 6: Verify Merkle tree behaviour at depth**
+
+Insert 1000 leaves into a `HistoricMerkleTree<20, Bytes<32>>`, confirm `checkRoot` accepts a path generated against an *earlier* root, and time `findPathForLeaf` versus `pathForLeaf` to confirm the O(n) warning is real at this size.
+
+- [ ] **Step 7: Write the verification report**
+
+Record for each assumption: confirmed / refuted / changed, the evidence, and the chosen constants. Any refutation blocks the plan and returns to the spec.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add spikes/ docs/verification/
+git commit -m "chore: verify Midnight assumptions by execution before Phase 1"
+```
+
+---
+
+### Task 2: `@nokto/schema` — types and constants
+
+**Files:**
+- Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`
+- Create: `packages/schema/package.json`, `packages/schema/src/index.ts`
+- Create: `packages/schema/src/{account,composition,income,disclosure,issuer,constants}.ts`
+- Test: `packages/schema/test/schema.test.ts`
+
+**Interfaces:**
+- Consumes: `MAX_DEPTH`, `MAX_FANIN` from Task 1.
+- Produces: `HolderType`, `AssuranceTier`, `AccountId`, `Composition`, `IncomeClaim`, `AccountAggregate`, `DisclosurePredicate`, `IssuerRecord`, `PROTOCOL`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/schema/test/schema.test.ts
+import { describe, it, expect } from 'vitest';
+import { HolderType, AssuranceTier, PROTOCOL } from '../src/index.js';
+
+describe('schema constants', () => {
+  it('exposes the three holder types', () => {
+    expect(HolderType.Person).toBe('person');
+    expect(HolderType.Company).toBe('company');
+    expect(HolderType.Agent).toBe('agent');
+  });
+
+  it('orders assurance tiers so lower is stronger', () => {
+    expect(AssuranceTier.IssuerAttested).toBe(1);
+    expect(AssuranceTier.RailObserved).toBe(2);
+    expect(AssuranceTier.SelfDeclared).toBe(3);
+    expect(AssuranceTier.IssuerAttested).toBeLessThan(AssuranceTier.SelfDeclared);
+  });
+
+  it('pins protocol parameters that must match the circuits', () => {
+    expect(PROTOCOL.MAX_DEPTH).toBeGreaterThanOrEqual(3);
+    expect(PROTOCOL.MAX_FANIN).toBeGreaterThanOrEqual(2);
+    expect(PROTOCOL.SIGNED_MESSAGE_VERSION).toBe(1);
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm --filter @nokto/schema test`
+Expected: FAIL — cannot resolve `../src/index.js`.
+
+- [ ] **Step 3: Implement the constants**
+
+```typescript
+// packages/schema/src/constants.ts
+export const HolderType = {
+  Person: 'person',
+  Company: 'company',
+  Agent: 'agent',
+} as const;
+export type HolderType = (typeof HolderType)[keyof typeof HolderType];
+
+/** Lower is stronger. An aggregate's tier is the MAXIMUM (weakest) of its contributors. */
+export const AssuranceTier = {
+  IssuerAttested: 1,
+  RailObserved: 2,
+  SelfDeclared: 3,
+} as const;
+export type AssuranceTier = (typeof AssuranceTier)[keyof typeof AssuranceTier];
+
+/**
+ * Protocol parameters. These are compile-time constants in the Compact
+ * circuits; a conformance vector asserts the two agree. Values come from
+ * the Task 1 measurements, not from taste.
+ */
+export const PROTOCOL = {
+  MAX_DEPTH: 4,
+  MAX_FANIN: 8,
+  INCOME_LOG_DEPTH: 24,
+  VAULT_DEPTH: 20,
+  COMPOSITION_DEPTH: 16,
+  PASSPORT_DEPTH: 20,
+  SIGNED_MESSAGE_VERSION: 1,
+} as const;
+
+export const DOMAIN = {
+  passport:    'nokto:passport:v1',
+  incomeEvent: 'nokto:income:commit:v1',
+  incomeNul:   'nokto:income:nul:v1',
+  vaultPos:    'nokto:vault:commit:v1',
+  composition: 'nokto:composition:commit:v1',
+  compNul:     'nokto:composition:nul:v1',
+  foldNul:     'nokto:fold:nul:v1',
+  aggregate:   'nokto:aggregate:commit:v1',
+  identity:    'nokto:identity:v1',
+  claimMsg:    'nokto:claim:msg:v1',
+} as const;
+```
+
+- [ ] **Step 4: Implement the record types**
+
+```typescript
+// packages/schema/src/income.ts
+import type { AssuranceTier } from './constants.js';
+
+/** The exact tuple an issuer signs. Field order is normative and append-only. */
+export interface SignedIncomeMessage {
+  version: number;          // PROTOCOL.SIGNED_MESSAGE_VERSION
+  recipientId: string;      // hex Bytes<32> — binds the claim to one account
+  amount: bigint;
+  currency: string;         // ISO 4217, or a token color for non-fiat
+  occurredAt: bigint;       // seconds since epoch
+  issuerKeyId: string;      // hex Bytes<32>
+  tier: AssuranceTier;
+  claimNonce: string;       // hex Bytes<32> — replay protection
+}
+
+export interface IncomeClaim {
+  message: SignedIncomeMessage;
+  signature: { announcement: { x: bigint; y: bigint }; response: bigint };
+}
+```
+
+```typescript
+// packages/schema/src/composition.ts
+/** Weights are basis points (10000 = 100%) so circuit arithmetic stays integral. */
+export interface Composition {
+  sourceId: string;
+  principalId: string;
+  attributionBps: number;
+  entitlementBps: number;
+  validFrom: bigint;
+  validUntil: bigint;
+  nonce: string;
+}
+```
+
+```typescript
+// packages/schema/src/account.ts
+import type { AssuranceTier } from './constants.js';
+
+export interface AccountAggregate {
+  total: bigint;
+  periodStart: bigint;
+  periodEnd: bigint;
+  minTier: AssuranceTier;   // weakest contributing tier
+  eventCount: bigint;
+  foldNonce: string;
+}
+```
+
+```typescript
+// packages/schema/src/disclosure.ts
+import type { AssuranceTier } from './constants.js';
+
+export interface DisclosurePredicate {
+  principalId: string;
+  periodStart: bigint;
+  periodEnd: bigint;
+  minTier: AssuranceTier;   // proof will not construct over weaker events
+  threshold: bigint;
+  currency: string;
+}
+```
+
+- [ ] **Step 5: Run the tests and confirm they pass**
+
+Run: `pnpm --filter @nokto/schema test`
+Expected: PASS, 3 tests.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add package.json pnpm-workspace.yaml tsconfig.base.json packages/schema/
+git commit -m "feat(schema): add account, composition, income, and disclosure types"
+```
+
+---
+
+### Task 3: `@nokto/schema` — conformance vectors
+
+Vectors are how a third party proves their implementation agrees with ours, and how we catch schema/circuit drift.
+
+**Files:**
+- Create: `packages/schema/src/vectors.ts`, `packages/schema/src/encode.ts`
+- Test: `packages/schema/test/vectors.test.ts`
+
+**Interfaces:**
+- Consumes: `SignedIncomeMessage`, `DOMAIN`, `PROTOCOL` from Task 2.
+- Produces: `encodeSignedMessage(msg): Uint8Array`, `VECTORS`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/schema/test/vectors.test.ts
+import { describe, it, expect } from 'vitest';
+import { encodeSignedMessage, VECTORS } from '../src/index.js';
+
+describe('signed message encoding', () => {
+  it('is byte-stable for the canonical vector', () => {
+    const v = VECTORS.signedMessage[0];
+    const encoded = encodeSignedMessage(v.input);
+    expect(Buffer.from(encoded).toString('hex')).toBe(v.expectedHex);
+  });
+
+  it('changes when any field changes', () => {
+    const v = VECTORS.signedMessage[0];
+    const base = encodeSignedMessage(v.input);
+    const altered = encodeSignedMessage({ ...v.input, amount: v.input.amount + 1n });
+    expect(Buffer.from(altered).toString('hex'))
+      .not.toBe(Buffer.from(base).toString('hex'));
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm --filter @nokto/schema test vectors`
+Expected: FAIL — `encodeSignedMessage` is not exported.
+
+- [ ] **Step 3: Implement the encoder**
+
+Fixed-width, big-endian, no delimiters — the circuit reads fixed offsets.
+
+```typescript
+// packages/schema/src/encode.ts
+import type { SignedIncomeMessage } from './income.js';
+
+const u = (value: bigint | number, bytes: number): Uint8Array => {
+  const out = new Uint8Array(bytes);
+  let v = BigInt(value);
+  for (let i = bytes - 1; i >= 0; i--) { out[i] = Number(v & 0xffn); v >>= 8n; }
+  if (v !== 0n) throw new RangeError(`value does not fit in ${bytes} bytes`);
+  return out;
+};
+
+const hex32 = (h: string): Uint8Array => {
+  const s = h.startsWith('0x') ? h.slice(2) : h;
+  if (s.length !== 64) throw new RangeError('expected 32-byte hex');
+  return Uint8Array.from(Buffer.from(s, 'hex'));
+};
+
+const ascii = (s: string, bytes: number): Uint8Array => {
+  const out = new Uint8Array(bytes);
+  const b = Buffer.from(s, 'ascii');
+  if (b.length > bytes) throw new RangeError('string too long');
+  out.set(b, 0);
+  return out;
+};
+
+/** Normative layout. Append-only: never reorder or resize an existing field. */
+export function encodeSignedMessage(m: SignedIncomeMessage): Uint8Array {
+  const parts = [
+    u(m.version, 2),
+    hex32(m.recipientId),
+    u(m.amount, 16),
+    ascii(m.currency, 8),
+    u(m.occurredAt, 8),
+    hex32(m.issuerKeyId),
+    u(m.tier, 1),
+    hex32(m.claimNonce),
+  ];
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+```
+
+- [ ] **Step 4: Add the vector fixture**
+
+```typescript
+// packages/schema/src/vectors.ts
+import type { SignedIncomeMessage } from './income.js';
+
+const Z = '0'.repeat(64);
+const canonical: SignedIncomeMessage = {
+  version: 1,
+  recipientId: Z.slice(0, 62) + '01',
+  amount: 125_00n,
+  currency: 'USD',
+  occurredAt: 1_756_000_000n,
+  issuerKeyId: Z.slice(0, 62) + '02',
+  tier: 1,
+  claimNonce: Z.slice(0, 62) + '03',
+};
+
+export const VECTORS = {
+  signedMessage: [
+    {
+      name: 'canonical tier-1 claim',
+      input: canonical,
+      // Generated once by running encodeSignedMessage(canonical) and pasted here.
+      // If this value ever changes, the wire format has broken.
+      expectedHex: 'FILL_FROM_FIRST_RUN',
+    },
+  ],
+} as const;
+```
+
+Run the encoder once, paste the real hex over `FILL_FROM_FIRST_RUN`, and confirm the test then passes. This is the one place a literal is generated rather than reasoned out — it is a golden value by construction.
+
+- [ ] **Step 5: Run the tests and confirm they pass**
+
+Run: `pnpm --filter @nokto/schema test`
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/schema/
+git commit -m "feat(schema): add signed-message encoding and conformance vectors"
+```
+
+---
+
+### Task 4: `lib/identity.compact` — derived identity
+
+**Files:**
+- Create: `contracts/lib/identity.compact`
+- Test: `contracts/test/identity.test.ts`
+
+**Interfaces:**
+- Produces: `deriveIdentity(sk: Bytes<32>): Bytes<32>`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/identity.test.ts
+import { describe, it, expect } from 'vitest';
+import { pureCircuits } from '../managed/identity/contract/index.js';
+
+const key = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+
+describe('derived identity', () => {
+  it('is deterministic for the same secret', () => {
+    expect(pureCircuits.deriveIdentity(key(1)))
+      .toEqual(pureCircuits.deriveIdentity(key(1)));
+  });
+
+  it('differs for different secrets', () => {
+    expect(pureCircuits.deriveIdentity(key(1)))
+      .not.toEqual(pureCircuits.deriveIdentity(key(2)));
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/identity.test.ts`
+Expected: FAIL — `../managed/identity/contract/index.js` does not exist.
+
+- [ ] **Step 3: Implement the module**
+
+```compact
+// contracts/lib/identity.compact
+// Domain-separated identity derivation.
+//
+// ownPublicKey() is NOT used for authorization anywhere in this codebase.
+// It returns a prover-claimed value with no binding to the transaction
+// signer, so any check against it can be satisfied by any caller.
+module identity {
+  import CompactStandardLibrary;
+
+  export pure circuit deriveIdentity(sk: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<2, Bytes<32>>>([pad(32, "nokto:identity:v1"), sk]);
+  }
+}
+```
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/lib/identity.compact contracts/managed/identity
+pnpm vitest run contracts/test/identity.test.ts
+```
+
+Expected: PASS, 2 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/lib/identity.compact contracts/test/identity.test.ts
+git commit -m "feat(contracts): add domain-separated derived identity"
+```
+
+---
+
+### Task 5: `issuer-registry` — registered keys bound to tiers
+
+**Files:**
+- Create: `contracts/issuer-registry/issuer-registry.compact`, `contracts/issuer-registry/witnesses.ts`
+- Test: `contracts/test/issuer-registry.test.ts`
+
+**Interfaces:**
+- Consumes: `deriveIdentity` (Task 4).
+- Produces: circuits `registerIssuer(keyX, keyY, tier)`, `revokeIssuer(keyId)`; ledger `issuers`, `admin`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/issuer-registry.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract, ledger } from '../managed/issuer-registry/contract/index.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const key = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+const ADMIN = key(1), STRANGER = key(9);
+
+describe('issuer registry', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({ secretKey: (w: any) => [w.privateState, w.privateState.sk] });
+    const ctor = contract.initialState(RT.createConstructorContext({ sk: ADMIN }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { sk: ADMIN });
+  });
+
+  it('lets the admin register an issuer at a tier', () => {
+    const next = contract.impureCircuits.registerIssuer(ctx, 7n, 11n, 1n).context;
+    expect(ledger(next.currentQueryContext.state).issuers.size()).toBe(1n);
+  });
+
+  it('rejects a non-admin', () => {
+    const bad = { ...ctx, currentPrivateState: { sk: STRANGER } };
+    expect(() => contract.impureCircuits.registerIssuer(bad, 7n, 11n, 1n))
+      .toThrow('not authorized');
+  });
+
+  it('rejects an out-of-range tier', () => {
+    expect(() => contract.impureCircuits.registerIssuer(ctx, 7n, 11n, 4n))
+      .toThrow('invalid tier');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/issuer-registry.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the contract**
+
+```compact
+// contracts/issuer-registry/issuer-registry.compact
+pragma language_version 0.23;
+import CompactStandardLibrary;
+import "../lib/identity" prefix identity_;
+
+witness secretKey(): Bytes<32>;
+
+export struct IssuerRecord {
+  keyX: Field;
+  keyY: Field;
+  tier: Uint<8>;
+  active: Boolean;
+}
+
+export ledger issuers: Map<Bytes<32>, IssuerRecord>;
+export sealed ledger admin: Bytes<32>;
+
+constructor() {
+  admin = disclose(identity_deriveIdentity(secretKey()));
+}
+
+circuit requireAdmin(): [] {
+  assert(admin == identity_deriveIdentity(secretKey()), "not authorized");
+}
+
+export circuit registerIssuer(keyX: Field, keyY: Field, tier: Uint<8>): [] {
+  requireAdmin();
+  assert(disclose(tier) >= 1 && disclose(tier) <= 3, "invalid tier");
+  const keyId = persistentHash<Vector<2, Bytes<32>>>(
+    [pad(32, "nokto:issuer:key:v1"), disclose(keyX) as Bytes<32>]);
+  issuers.insert(keyId, IssuerRecord {
+    keyX: disclose(keyX), keyY: disclose(keyY),
+    tier: disclose(tier), active: true
+  });
+}
+
+export circuit revokeIssuer(keyId: Bytes<32>): [] {
+  requireAdmin();
+  assert(issuers.member(disclose(keyId)), "unknown issuer");
+  const r = issuers.lookup(disclose(keyId));
+  issuers.insert(disclose(keyId), IssuerRecord {
+    keyX: r.keyX, keyY: r.keyY, tier: r.tier, active: false
+  });
+}
+```
+
+```typescript
+// contracts/issuer-registry/witnesses.ts
+import type { WitnessContext } from '@midnight-ntwrk/compact-runtime';
+
+export type IssuerRegistryPrivateState = { sk: Uint8Array };
+
+export const witnesses = {
+  secretKey: ({ privateState }: WitnessContext<any, IssuerRegistryPrivateState>):
+    [IssuerRegistryPrivateState, Uint8Array] => [privateState, privateState.sk],
+};
+```
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/issuer-registry/issuer-registry.compact contracts/managed/issuer-registry
+pnpm vitest run contracts/test/issuer-registry.test.ts
+```
+
+Expected: PASS, 3 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/issuer-registry/ contracts/test/issuer-registry.test.ts
+git commit -m "feat(contracts): add issuer registry with tier binding and admin gate"
+```
+
+---
+
+### Task 6: `account` — income log with in-circuit signature verification
+
+The trust anchor. An income event enters the log only if a registered issuer signed it *and* the signature binds to this recipient.
+
+**Files:**
+- Create: `contracts/account/account.compact`, `contracts/account/witnesses.ts`
+- Modify: `contracts/lib/schnorr.compact` (only if Task 1 Step 5 showed no stdlib support)
+- Test: `contracts/test/account-income.test.ts`
+
+**Interfaces:**
+- Consumes: `IssuerRecord`, `deriveIdentity`, the encoding from Task 3.
+- Produces: circuit `recordIncome(...)`; ledger `incomeLog`, `usedClaimNonces`.
+
+- [ ] **Step 1: Write the failing test — including the replay attack**
+
+```typescript
+// contracts/test/account-income.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract, ledger } from '../managed/account/contract/index.js';
+import { signClaim, ISSUER_SK } from './helpers/issuer.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const key = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+const ALICE = key(1), MALLORY = key(2);
+
+describe('recording income', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({ secretKey: (w: any) => [w.privateState, w.privateState.sk] });
+    const ctor = contract.initialState(RT.createConstructorContext({ sk: ALICE }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { sk: ALICE });
+  });
+
+  it('accepts a correctly signed claim', () => {
+    const claim = signClaim({ recipient: ALICE, amount: 12500n, tier: 1 });
+    const next = contract.impureCircuits.recordIncome(ctx, claim).context;
+    expect(ledger(next.currentQueryContext.state).usedClaimNonces.size()).toBe(1n);
+  });
+
+  it("rejects a claim replayed into another account", () => {
+    const claim = signClaim({ recipient: ALICE, amount: 12500n, tier: 1 });
+    const mallory = { ...ctx, currentPrivateState: { sk: MALLORY } };
+    expect(() => contract.impureCircuits.recordIncome(mallory, claim))
+      .toThrow('claim not bound to caller');
+  });
+
+  it('rejects a tampered amount', () => {
+    const claim = signClaim({ recipient: ALICE, amount: 12500n, tier: 1 });
+    claim.message.amount = 999999n;
+    expect(() => contract.impureCircuits.recordIncome(ctx, claim))
+      .toThrow('invalid issuer signature');
+  });
+
+  it('rejects the same claim twice', () => {
+    const claim = signClaim({ recipient: ALICE, amount: 12500n, tier: 1 });
+    const next = contract.impureCircuits.recordIncome(ctx, claim).context;
+    expect(() => contract.impureCircuits.recordIncome(next, claim))
+      .toThrow('claim already used');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/account-income.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the circuit**
+
+```compact
+// contracts/account/account.compact
+pragma language_version 0.23;
+import CompactStandardLibrary;
+import "../lib/identity" prefix identity_;
+import "../lib/schnorr" prefix schnorr_;
+
+witness secretKey(): Bytes<32>;
+witness claimSignature(): schnorr_SchnorrSignature;
+
+export ledger incomeLog: HistoricMerkleTree<24, Bytes<32>>;
+export ledger usedClaimNonces: Set<Bytes<32>>;
+export ledger issuers: Map<Bytes<32>, Field>;   // keyId -> packed key/tier
+
+export circuit recordIncome(
+  recipientId: Bytes<32>,
+  amount: Uint<128>,
+  occurredAt: Uint<64>,
+  issuerKeyId: Bytes<32>,
+  tier: Uint<8>,
+  claimNonce: Bytes<32>
+): [] {
+  // 1. The claim must name this caller. Without this, an observed signature
+  //    can be replayed into any account.
+  assert(recipientId == identity_deriveIdentity(secretKey()),
+    "claim not bound to caller");
+
+  // 2. The issuer must be registered.
+  assert(issuers.member(disclose(issuerKeyId)), "unknown issuer");
+
+  // 3. The signature must verify over the exact signed-message layout.
+  //    A tampered field changes the message and fails here.
+  const msg = buildClaimMessage(recipientId, amount, occurredAt,
+                                issuerKeyId, tier, claimNonce);
+  schnorr_schnorrVerify<8>(msg, claimSignature(), issuerKey(issuerKeyId));
+
+  // 4. One-shot: the nonce may never be reused.
+  assert(!usedClaimNonces.member(disclose(claimNonce)), "claim already used");
+  usedClaimNonces.insert(disclose(claimNonce));
+
+  // 5. Commit the event. The amount never reaches the ledger.
+  const commitment = persistentCommit<Vector<4, Bytes<32>>>(
+    [pad(32, "nokto:income:commit:v1"),
+     recipientId,
+     amount as Field as Bytes<32>,
+     occurredAt as Field as Bytes<32>],
+    claimNonce);
+  incomeLog.insert(disclose(commitment));
+}
+```
+
+Implement `buildClaimMessage` to mirror `encodeSignedMessage` from Task 3 field-for-field, and `issuerKey` to unpack the registered key.
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/account/account.compact contracts/managed/account
+pnpm vitest run contracts/test/account-income.test.ts
+```
+
+Expected: PASS, 4 tests. **The replay and tamper tests are the important ones** — if either passes when it should throw, stop and fix before continuing.
+
+- [ ] **Step 5: Add a schema/circuit agreement test**
+
+```typescript
+// contracts/test/message-agreement.test.ts
+import { describe, it, expect } from 'vitest';
+import { encodeSignedMessage, VECTORS } from '@nokto/schema';
+import { pureCircuits } from '../managed/account/contract/index.js';
+
+describe('schema and circuit agree on the signed message', () => {
+  it('produces the same challenge for the canonical vector', () => {
+    const v = VECTORS.signedMessage[0].input;
+    const fromSchema = encodeSignedMessage(v);
+    const fromCircuit = pureCircuits.buildClaimMessage(/* fields from v */);
+    expect(fromCircuit).toEqual(fromSchema);
+  });
+});
+```
+
+This is the test that catches the worst class of bug in the system: schema and circuit drifting apart so that signatures silently stop verifying.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add contracts/account/ contracts/lib/schnorr.compact contracts/test/
+git commit -m "feat(contracts): record income with in-circuit issuer signature verification"
+```
+
+---
+
+### Task 7: `account` — vault deposit and withdraw
+
+**Files:**
+- Modify: `contracts/account/account.compact`
+- Test: `contracts/test/account-vault.test.ts`
+
+**Interfaces:**
+- Produces: circuits `depositShielded(coin)`, `withdrawShielded(amount)`; ledger `shieldedVault`, `hasVault`, `vaultPositions`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/account-vault.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract, ledger } from '../managed/account/contract/index.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const key = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+const ALICE = key(1), MALLORY = key(2);
+
+describe('vault', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({ secretKey: (w: any) => [w.privateState, w.privateState.sk] });
+    const ctor = contract.initialState(RT.createConstructorContext({ sk: ALICE }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { sk: ALICE });
+  });
+
+  it('records no balance on the ledger', () => {
+    const state = ledger(ctx.currentQueryContext.state);
+    expect(Object.keys(state)).not.toContain('balance');
+    expect(Object.keys(state)).not.toContain('balances');
+  });
+
+  it('refuses withdrawal beyond the caller position', () => {
+    expect(() => contract.impureCircuits.withdrawShielded(ctx, 10_000n))
+      .toThrow('insufficient position');
+  });
+
+  it("refuses withdrawal against another holder's position", () => {
+    const mallory = { ...ctx, currentPrivateState: { sk: MALLORY } };
+    expect(() => contract.impureCircuits.withdrawShielded(mallory, 1n))
+      .toThrow('insufficient position');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/account-vault.test.ts`
+Expected: FAIL — `withdrawShielded` is not defined.
+
+- [ ] **Step 3: Implement deposit and withdraw**
+
+Follow the `token-vault.compact` deposit/merge/withdraw lifecycle confirmed in Task 1: `receiveShielded` to take custody, consume-and-recreate to merge, and `sendShielded` to the **caller only**. Positions are commitments in `vaultPositions`; the withdraw circuit proves a position via `merkleTreePathRoot`, binds it to `deriveIdentity(secretKey())`, nullifies it, and inserts the reduced position.
+
+```compact
+export circuit withdrawShielded(amount: Uint<128>, path: MerkleTreePath<20, Bytes<32>>): [] {
+  const me = identity_deriveIdentity(secretKey());
+  assert(vaultPositions.checkRoot(disclose(merkleTreePathRoot<20, Bytes<32>>(path))),
+    "unknown position");
+  const position = positionValue();           // witness-supplied preimage
+  assert(path.leaf == commitPosition(me, position), "position not bound to caller");
+  assert(disclose(amount) <= position, "insufficient position");
+
+  const nul = persistentHash<Vector<2, Bytes<32>>>([pad(32, "nokto:vault:nul:v1"), path.leaf]);
+  assert(!spentPositions.member(disclose(nul)), "position already spent");
+  spentPositions.insert(disclose(nul));
+
+  vaultPositions.insert(disclose(commitPosition(me, (position - amount) as Uint<128>)));
+  // Delivery to the caller only -- sendShielded creates no coin ciphertexts.
+  sendShielded(vaultCoin(), left<ZswapCoinPublicKey, ContractAddress>(ownPublicKey()), amount);
+}
+```
+
+Note `ownPublicKey()` appears here as a *delivery destination*, never as an authorization check — authorization is the `deriveIdentity` binding above. Add that as a comment in the source.
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/account/account.compact contracts/managed/account
+pnpm vitest run contracts/test/account-vault.test.ts
+```
+
+Expected: PASS, 3 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/account/ contracts/test/account-vault.test.ts
+git commit -m "feat(contracts): add vault deposit and caller-bound withdrawal"
+```
+
+---
+
+### Task 8: `composition` — the graph, with acyclicity and conservation
+
+**Files:**
+- Create: `contracts/composition/composition.compact`, `contracts/composition/witnesses.ts`
+- Test: `contracts/test/composition.test.ts`
+
+**Interfaces:**
+- Produces: circuits `createComposition(...)`, `revokeComposition(...)`; ledger `compositions`, `revokedCompositions`, `outgoingBps`, `ancestorDepth`.
+
+- [ ] **Step 1: Write the failing test — the invariants are the point**
+
+```typescript
+// contracts/test/composition.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract } from '../managed/composition/contract/index.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const id = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+const A = id(1), B = id(2), C = id(3);
+
+describe('composition invariants', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({ secretKey: (w: any) => [w.privateState, w.privateState.sk] });
+    const ctor = contract.initialState(RT.createConstructorContext({ sk: A }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { sk: A });
+  });
+
+  it('creates a valid composition', () => {
+    expect(() => contract.impureCircuits.createComposition(ctx, A, B, 10000n, 7000n))
+      .not.toThrow();
+  });
+
+  it('rejects a direct cycle', () => {
+    const s1 = contract.impureCircuits.createComposition(ctx, A, B, 10000n, 10000n).context;
+    expect(() => contract.impureCircuits.createComposition(s1, B, A, 10000n, 10000n))
+      .toThrow('would create a cycle');
+  });
+
+  it('rejects an indirect cycle', () => {
+    let s = contract.impureCircuits.createComposition(ctx, A, B, 10000n, 10000n).context;
+    s = contract.impureCircuits.createComposition(s, B, C, 10000n, 10000n).context;
+    expect(() => contract.impureCircuits.createComposition(s, C, A, 10000n, 10000n))
+      .toThrow('would create a cycle');
+  });
+
+  it('rejects entitlement summing above 100%', () => {
+    const s1 = contract.impureCircuits.createComposition(ctx, A, B, 5000n, 7000n).context;
+    expect(() => contract.impureCircuits.createComposition(s1, A, C, 5000n, 4000n))
+      .toThrow('entitlement exceeds 100%');
+  });
+
+  it('rejects a chain deeper than MAX_DEPTH', () => {
+    let s = ctx;
+    for (let i = 1; i <= 4; i++) {
+      s = contract.impureCircuits.createComposition(s, id(i), id(i + 1), 10000n, 10000n).context;
+    }
+    expect(() => contract.impureCircuits.createComposition(s, id(5), id(6), 10000n, 10000n))
+      .toThrow('exceeds max depth');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/composition.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the contract**
+
+Acyclicity without graph traversal: maintain `ancestorDepth: Map<Bytes<32>, Uint<8>>`, the longest path from any root to each account. An edge `source -> principal` is legal only if `depth(principal) > depth(source)`. A cycle would require an account to be strictly deeper than itself, which is impossible — so the check is `O(1)` and needs no walk. This is what makes the invariant expressible in a bounded language at all.
+
+```compact
+export circuit createComposition(
+  sourceId: Bytes<32>, principalId: Bytes<32>,
+  attributionBps: Uint<16>, entitlementBps: Uint<16>
+): [] {
+  assert(disclose(sourceId) != disclose(principalId), "would create a cycle");
+  assert(disclose(attributionBps) <= 10000, "attribution exceeds 100%");
+
+  const priorOut = outgoingBps.member(disclose(sourceId))
+    ? outgoingBps.lookup(disclose(sourceId)) : 0;
+  assert((priorOut + disclose(entitlementBps)) as Uint<32> <= 10000,
+    "entitlement exceeds 100%");
+
+  const srcDepth = ancestorDepth.member(disclose(sourceId))
+    ? ancestorDepth.lookup(disclose(sourceId)) : 0;
+  const prinDepth = ancestorDepth.member(disclose(principalId))
+    ? ancestorDepth.lookup(disclose(principalId)) : 0;
+  assert(prinDepth <= srcDepth, "would create a cycle");
+  assert((srcDepth + 1) as Uint<16> <= 4, "exceeds max depth");   // PROTOCOL.MAX_DEPTH
+  ancestorDepth.insert(disclose(principalId), (srcDepth + 1) as Uint<8>);
+
+  outgoingBps.insert(disclose(sourceId), (priorOut + disclose(entitlementBps)) as Uint<16>);
+  compositions.insert(disclose(commitComposition(sourceId, principalId,
+    attributionBps, entitlementBps)));
+}
+```
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/composition/composition.compact contracts/managed/composition
+pnpm vitest run contracts/test/composition.test.ts
+```
+
+Expected: PASS, 5 tests. The two cycle tests are the ones that matter most — a cycle admitted here poisons every downstream credit decision permanently.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/composition/ contracts/test/composition.test.ts
+git commit -m "feat(contracts): add composition graph with acyclicity and conservation"
+```
+
+---
+
+### Task 9: `entitlement` — the bounded fold
+
+**Files:**
+- Create: `contracts/entitlement/entitlement.compact`
+- Test: `contracts/test/entitlement.test.ts`
+
+**Interfaces:**
+- Consumes: `AccountAggregate` (Task 2), compositions (Task 8).
+- Produces: circuit `foldAggregate(...)`; ledger `aggregates`, `foldNullifiers`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/entitlement.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract, ledger } from '../managed/entitlement/contract/index.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const id = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+
+describe('aggregate folding', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({
+      sourceAggregate:    (w: any) => [w.privateState, w.privateState.src],
+      principalAggregate: (w: any) => [w.privateState, w.privateState.dst],
+    });
+    const src = { total: 1000n, periodStart: 0n, periodEnd: 9_999_999_999n,
+                  minTier: 1, eventCount: 1n, foldNonce: id(0) };
+    const dst = { total: 0n, periodStart: 0n, periodEnd: 9_999_999_999n,
+                  minTier: 1, eventCount: 0n, foldNonce: id(0) };
+    const ctor = contract.initialState(
+      RT.createConstructorContext({ src, dst }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { src, dst });
+    ctx = contract.impureCircuits.seedAggregate(ctx, id(1), src).context;
+  });
+
+  it('applies the attribution weight', () => {
+    // A has 1000, composed into B at 70% attribution -> B gains 700
+    const next = contract.impureCircuits.foldAggregate(ctx, id(1), id(2), 7000n).context;
+    expect(readAggregate(next, id(2)).total).toBe(700n);
+  });
+
+  it('takes the weakest tier of the contributors', () => {
+    // folding a tier-3 source into a tier-1 principal yields tier 3
+    const next = contract.impureCircuits.foldAggregate(ctx, id(3), id(2), 10000n).context;
+    expect(readAggregate(next, id(2)).minTier).toBe(3);
+  });
+
+  it('rejects folding the same source twice in a period', () => {
+    const s1 = contract.impureCircuits.foldAggregate(ctx, id(1), id(2), 7000n).context;
+    expect(() => contract.impureCircuits.foldAggregate(s1, id(1), id(2), 7000n))
+      .toThrow('already folded');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/entitlement.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the fold**
+
+One bounded step. No traversal, no recursion.
+
+```compact
+export circuit foldAggregate(
+  sourceId: Bytes<32>, principalId: Bytes<32>, attributionBps: Uint<16>,
+  periodStart: Uint<64>, periodEnd: Uint<64>
+): [] {
+  // No double-counting: one source folds into one principal once per period.
+  const foldNul = persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "nokto:fold:nul:v1"), sourceId, principalId,
+    periodStart as Field as Bytes<32>]);
+  assert(!foldNullifiers.member(disclose(foldNul)), "already folded");
+  foldNullifiers.insert(disclose(foldNul));
+
+  const src = sourceAggregate();        // witness; verified against its commitment
+  const dst = principalAggregate();
+  assert(aggregates.member(disclose(sourceId)), "source has no aggregate");
+  assert(aggregates.lookup(disclose(sourceId)) == commitAggregate(src),
+    "source aggregate mismatch");
+
+  const weighted = (src.total * (disclose(attributionBps) as Uint<128>) / 10000) as Uint<128>;
+  // Tier monotonicity: the aggregate is only as strong as its weakest input.
+  const tier = src.minTier > dst.minTier ? src.minTier : dst.minTier;
+
+  aggregates.insert(disclose(principalId), commitAggregate(AccountAggregate {
+    total: (dst.total + weighted) as Uint<128>,
+    periodStart: periodStart, periodEnd: periodEnd,
+    minTier: tier,
+    eventCount: (dst.eventCount + src.eventCount) as Uint<64>,
+    foldNonce: foldNul
+  }));
+}
+```
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/entitlement/entitlement.compact contracts/managed/entitlement
+pnpm vitest run contracts/test/entitlement.test.ts
+```
+
+Expected: PASS, 3 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/entitlement/ contracts/test/entitlement.test.ts
+git commit -m "feat(contracts): add bounded aggregate fold with tier monotonicity"
+```
+
+---
+
+### Task 10: `disclosure` — the predicate circuit
+
+**Files:**
+- Create: `contracts/disclosure/disclosure.compact`
+- Test: `contracts/test/disclosure.test.ts`
+
+**Interfaces:**
+- Consumes: `aggregates` (Task 9), `DisclosurePredicate` (Task 2).
+- Produces: circuit `discloseIncomeAtLeast(...)`; ledger `disclosures`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/disclosure.test.ts
+import { describe, it, expect } from 'vitest';
+
+describe('disclosure', () => {
+  it('proves income above a threshold at the required tier', () => {
+    const next = contract.impureCircuits
+      .discloseIncomeAtLeast(ctx, PRINCIPAL, 500n, 1n, START, END).context;
+    expect(readDisclosure(next).result).toBe(true);
+  });
+
+  it('will not construct a tier-1 proof over tier-3 income', () => {
+    expect(() => contract.impureCircuits
+      .discloseIncomeAtLeast(tier3Ctx, PRINCIPAL, 500n, 1n, START, END))
+      .toThrow('insufficient assurance tier');
+  });
+
+  it('reveals only the boolean, never the total', () => {
+    const next = contract.impureCircuits
+      .discloseIncomeAtLeast(ctx, PRINCIPAL, 500n, 1n, START, END).context;
+    const published = JSON.stringify(readDisclosure(next));
+    expect(published).not.toContain('1000');   // the real total
+    expect(published).not.toContain('700');    // any component
+  });
+});
+```
+
+The third test is the product. If it fails, Nokto does not work.
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/disclosure.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the circuit**
+
+```compact
+export circuit discloseIncomeAtLeast(
+  principalId: Bytes<32>, threshold: Uint<128>, minTier: Uint<8>,
+  periodStart: Uint<64>, periodEnd: Uint<64>
+): [] {
+  const agg = principalAggregate();
+  assert(aggregates.member(disclose(principalId)), "no aggregate");
+  assert(aggregates.lookup(disclose(principalId)) == commitAggregate(agg),
+    "aggregate mismatch");
+
+  assert(agg.periodStart >= periodStart && agg.periodEnd <= periodEnd,
+    "aggregate outside requested period");
+  // Lower tier value is stronger, so the aggregate must not be weaker than asked.
+  assert(agg.minTier <= disclose(minTier), "insufficient assurance tier");
+
+  // Disclose the RESULT of the comparison, never the operand.
+  const meets = agg.total >= disclose(threshold);
+  assert(meets, "income below threshold");
+  disclosures.insert(disclose(persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "nokto:disclosure:v1"), principalId,
+    threshold as Field as Bytes<32>, minTier as Field as Bytes<32>])));
+}
+```
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/disclosure/disclosure.compact contracts/managed/disclosure
+pnpm vitest run contracts/test/disclosure.test.ts
+```
+
+Expected: PASS, 3 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/disclosure/ contracts/test/disclosure.test.ts
+git commit -m "feat(contracts): add tier-bound income disclosure predicate"
+```
+
+---
+
+### Task 11: `@nokto/sdk` — prepare, prove, submit, verify
+
+**Files:**
+- Create: `packages/sdk/package.json`, `packages/sdk/src/{index,prepare,prove,submit,verify}.ts`
+- Test: `packages/sdk/test/sdk.test.ts`
+
+**Interfaces:**
+- Consumes: `@nokto/schema`, the managed contract outputs.
+- Produces: `prepareRecordIncome`, `prepareCompose`, `prepareDisclosure`, `prove`, `submit`, `verifyDisclosure`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/sdk/test/sdk.test.ts
+import { describe, it, expect } from 'vitest';
+import { prepareDisclosure, verifyDisclosure } from '../src/index.js';
+
+describe('sdk', () => {
+  it('prepare returns an unproven operation and the prover inputs', async () => {
+    const op = await prepareDisclosure({
+      principalId: '0x' + '11'.repeat(32),
+      threshold: 500n, minTier: 1, periodStart: 0n, periodEnd: 9_999_999_999n,
+      currency: 'USD',
+    });
+    expect(op.kind).toBe('disclosure');
+    expect(op.proof).toBeUndefined();
+    expect(op.proverInputs).toBeDefined();
+  });
+
+  it('verifyDisclosure works without any other sdk import', async () => {
+    const { verifyDisclosure: standalone } = await import('../src/verify.js');
+    expect(typeof standalone).toBe('function');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm --filter @nokto/sdk test`
+Expected: FAIL — module not found.
+
+- [ ] **Step 3: Implement `prepare`, `prove`, `submit`**
+
+```typescript
+// packages/sdk/src/prepare.ts
+import type { DisclosurePredicate } from '@nokto/schema';
+
+export interface UnprovenOperation {
+  kind: 'income' | 'composition' | 'disclosure' | 'claim';
+  circuit: string;
+  publicArgs: readonly unknown[];
+  /** Everything the prover needs locally. Never sent to a server. */
+  proverInputs: Record<string, unknown>;
+  proof?: never;
+}
+
+export async function prepareDisclosure(
+  p: DisclosurePredicate,
+): Promise<UnprovenOperation> {
+  return {
+    kind: 'disclosure',
+    circuit: 'discloseIncomeAtLeast',
+    publicArgs: [p.principalId, p.threshold, p.minTier, p.periodStart, p.periodEnd],
+    proverInputs: { predicate: p },
+  };
+}
+```
+
+`prove(op, providers)` calls the contract's circuit through `@midnight-ntwrk/midnight-js` to produce the proof; `submit(proved, providers)` broadcasts. Keep `verify.ts` free of any import from `prepare.ts` or the Midnight providers so a verifier can depend on it alone.
+
+- [ ] **Step 4: Run the tests and confirm they pass**
+
+Run: `pnpm --filter @nokto/sdk test`
+Expected: PASS, 2 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/sdk/
+git commit -m "feat(sdk): add prepare/prove/submit and standalone disclosure verification"
+```
+
+---
+
+### Task 12: Phase 1b — the end-to-end vertical slice
+
+The acceptance test for everything above. It must run twice: once with a `person` earner, once with an `agent` earner, through identical code.
+
+**Files:**
+- Create: `examples/reference-issuer/src/index.ts`
+- Create: `examples/reference-verifier/src/index.ts`
+- Test: `test/e2e/vertical-slice.test.ts`
+
+**Interfaces:**
+- Consumes: everything.
+- Produces: the demonstrable slice.
+
+- [ ] **Step 1: Write the failing end-to-end test**
+
+```typescript
+// test/e2e/vertical-slice.test.ts
+import { describe, it, expect } from 'vitest';
+import { HolderType } from '@nokto/schema';
+import { verifyDisclosure } from '@nokto/sdk/verify';
+
+describe.each([HolderType.Person, HolderType.Agent])(
+  'vertical slice with a %s earner', (holderType) => {
+    it('issuer -> receive -> compose -> disclose', async () => {
+      const issuer = await registerIssuer({ tier: 1 });
+      const earner = await createAccount({ holderType });
+      const principal = await createAccount({ holderType: HolderType.Person });
+
+      await recordIncome(earner, issuer.sign({ recipient: earner.id, amount: 120_000n }));
+      await compose({ source: earner, principal, attributionBps: 10000, entitlementBps: 7000 });
+      await foldAggregate({ source: earner, principal });
+
+      const disclosure = await discloseIncomeAtLeast({
+        principal, threshold: 100_000n, minTier: 1,
+      });
+
+      expect(await verifyDisclosure(disclosure)).toBe(true);
+    });
+
+    it('leaks nothing beyond the predicate result', async () => {
+      const { disclosure, transaction } = await runSlice({ holderType });
+      const wire = JSON.stringify({ disclosure, transaction });
+      expect(wire).not.toContain('120000');     // the amount
+      expect(wire).not.toContain(earnerId);     // which account earned
+      expect(wire).not.toMatch(/"total"/);      // the aggregate
+    });
+  });
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run test/e2e/vertical-slice.test.ts`
+Expected: FAIL — the helpers do not exist yet.
+
+- [ ] **Step 3: Start a local devnet**
+
+```bash
+# Use the midnight-tooling devnet skill, or:
+docker compose -f standalone.yml up -d
+docker compose -f standalone.yml ps
+```
+
+Expected: node, indexer, and proof server all healthy.
+
+- [ ] **Step 4: Implement the reference issuer and verifier**
+
+The issuer signs a `SignedIncomeMessage` with a Jubjub key using the exact encoding from Task 3. The verifier calls `verifyDisclosure()` and nothing else — if it needs any other import, the trust model has broken and the boundary is wrong.
+
+- [ ] **Step 5: Run the end-to-end tests and confirm they pass**
+
+Run: `pnpm vitest run test/e2e/vertical-slice.test.ts`
+Expected: PASS, 4 tests (2 per holder type).
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add examples/ test/e2e/
+git commit -m "feat: end-to-end vertical slice for person and agent earners"
+```
+
+---
+
+### Task 13: Governance documents and repository CLAUDE.md
+
+Written fresh. Nothing is restored from any earlier document.
+
+**Files:**
+- Create: `docs/governance/boundary.md`
+- Modify: `CLAUDE.md`
+- Modify: `README.md`
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces: the canonical boundary document referenced by both repositories.
+
+- [ ] **Step 1: Write `docs/governance/boundary.md`**
+
+Single canonical copy, public, no private duplicate to drift. Contents:
+the open/closed rule in one line; the two binding rules (dependency direction
+never inverts; the public repo never references the private one); the
+five-step "which repo does this belong in?" test; the four worked boundary
+cases (tier definitions vs. procedures, registry format vs. admission,
+predicate language vs. underwriting model, entitlement enforcement vs.
+regulatory mapping); and the local-override policy for `@nokto/*`.
+
+- [ ] **Step 2: Update `CLAUDE.md`**
+
+Replace "Current state: `LICENSE` only" with the real state. Add the
+vocabulary table (account / composition / principal / assurance tier), the
+four operations, and the §3 invariants — the invariants especially, because
+they are circuit constraints an implementer must not casually relax. Add a
+pointer to `docs/governance/boundary.md`. Keep the Midnight-knowledge-is-
+unreliable section unchanged; it is correct.
+
+- [ ] **Step 3: Update `README.md`**
+
+What Nokto is, the four operations, how to verify a disclosure, and how to
+write a verifier or issuer plugin.
+
+- [ ] **Step 4: Verify no dangling references**
+
+```bash
+grep -rnoE '\[[^]]+\]\([^)]+\.md\)' --include='*.md' . | while IFS= read -r l; do
+  f=$(echo "$l" | sed -E 's/.*\(([^)]+)\).*/\1/'); d=$(dirname "${l%%:*}")
+  [ -f "$d/$f" ] || echo "DANGLING: $l"
+done
+```
+
+Expected: no output. A document that points at a file that does not exist is
+the exact failure this repository just spent a cleanup recovering from.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add docs/governance/boundary.md CLAUDE.md README.md
+git commit -m "docs: add canonical boundary document and update working context"
+```
+
+---
+
+### Task 14: `passport` — identity commitment registry
+
+**Execute before Task 6** — `account` binds each account to a passport, so this
+must exist first. It is numbered last only to avoid renumbering cross-references.
+
+**Files:**
+- Create: `contracts/passport/passport.compact`, `contracts/passport/witnesses.ts`
+- Test: `contracts/test/passport.test.ts`
+
+**Interfaces:**
+- Consumes: `deriveIdentity` (Task 4), `HolderType` (Task 2).
+- Produces: circuit `registerPassport(holderType)`; ledger `passports`, `holderTypes`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/passport.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract, ledger } from '../managed/passport/contract/index.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const key = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+const ALICE = key(1);
+
+describe('passport registry', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({ secretKey: (w: any) => [w.privateState, w.privateState.sk] });
+    const ctor = contract.initialState(RT.createConstructorContext({ sk: ALICE }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { sk: ALICE });
+  });
+
+  it('registers a person passport', () => {
+    const next = contract.impureCircuits.registerPassport(ctx, 0n).context;
+    expect(ledger(next.currentQueryContext.state).passports.isFull()).toBe(false);
+  });
+
+  it('accepts all three holder types, including agent', () => {
+    for (const t of [0n, 1n, 2n]) {
+      expect(() => contract.impureCircuits.registerPassport(ctx, t)).not.toThrow();
+    }
+  });
+
+  it('rejects an unknown holder type', () => {
+    expect(() => contract.impureCircuits.registerPassport(ctx, 3n))
+      .toThrow('unknown holder type');
+  });
+
+  it('rejects registering the same identity twice', () => {
+    const next = contract.impureCircuits.registerPassport(ctx, 0n).context;
+    expect(() => contract.impureCircuits.registerPassport(next, 0n))
+      .toThrow('passport already registered');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/passport.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the contract**
+
+```compact
+// contracts/passport/passport.compact
+pragma language_version 0.23;
+import CompactStandardLibrary;
+import "../lib/identity" prefix identity_;
+
+witness secretKey(): Bytes<32>;
+
+// 0 = person, 1 = company, 2 = agent. Holder type is polymorphic from the
+// first line: an agent account is an ordinary account with a non-human
+// holder. If agents ever need their own circuits, the design has gone wrong.
+export ledger passports: HistoricMerkleTree<20, Bytes<32>>;
+export ledger registered: Set<Bytes<32>>;
+export ledger holderTypes: Map<Bytes<32>, Uint<8>>;
+
+export circuit registerPassport(holderType: Uint<8>): [] {
+  assert(disclose(holderType) <= 2, "unknown holder type");
+  const me = identity_deriveIdentity(secretKey());
+  assert(!registered.member(disclose(me)), "passport already registered");
+  registered.insert(disclose(me));
+  holderTypes.insert(disclose(me), disclose(holderType));
+  passports.insert(disclose(me));
+}
+```
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/passport/passport.compact contracts/managed/passport
+pnpm vitest run contracts/test/passport.test.ts
+```
+
+Expected: PASS, 4 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/passport/ contracts/test/passport.test.ts
+git commit -m "feat(contracts): add passport registry with polymorphic holder type"
+```
+
+---
+
+### Task 15: `@nokto/plugin-kit` — verifier and issuer extension surfaces
+
+**Execute after Task 11.** These are the two surfaces third parties must be
+able to build against without Nokto's involvement, which is exactly what
+places them in the public repository.
+
+**Files:**
+- Create: `packages/plugin-kit/package.json`
+- Create: `packages/plugin-kit/src/{index,verifier,issuer}.ts`
+- Test: `packages/plugin-kit/test/plugin-kit.test.ts`
+
+**Interfaces:**
+- Consumes: `@nokto/schema`, `verifyDisclosure` from `@nokto/sdk/verify`.
+- Produces: `defineVerifier`, `defineIssuerAdapter`, `VerifierPlugin`, `IssuerAdapter`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// packages/plugin-kit/test/plugin-kit.test.ts
+import { describe, it, expect } from 'vitest';
+import { defineVerifier, defineIssuerAdapter } from '../src/index.js';
+
+describe('plugin kit', () => {
+  it('builds a verifier that accepts a valid disclosure', async () => {
+    const lender = defineVerifier({
+      name: 'test-lender',
+      predicate: { threshold: 100_000n, minTier: 1, currency: 'USD' },
+      onAccepted: (r) => ({ approved: true, reference: r.reference }),
+    });
+    const result = await lender.evaluate(validDisclosureFixture());
+    expect(result.approved).toBe(true);
+  });
+
+  it('rejects a disclosure below the verifier minimum tier', async () => {
+    const lender = defineVerifier({
+      name: 'strict-lender',
+      predicate: { threshold: 100_000n, minTier: 1, currency: 'USD' },
+      onAccepted: () => ({ approved: true }),
+    });
+    const result = await lender.evaluate(tier3DisclosureFixture());
+    expect(result.approved).toBe(false);
+    expect(result.reason).toMatch(/assurance tier/i);
+  });
+
+  it('builds an issuer adapter producing a well-formed claim message', async () => {
+    const adapter = defineIssuerAdapter({
+      name: 'test-processor',
+      tier: 1,
+      toClaim: (payout: { to: string; cents: bigint; at: bigint }) => ({
+        recipientId: payout.to, amount: payout.cents,
+        currency: 'USD', occurredAt: payout.at,
+      }),
+    });
+    const msg = adapter.build({ to: '0x' + '11'.repeat(32), cents: 5000n, at: 1756000000n });
+    expect(msg.version).toBe(1);
+    expect(msg.tier).toBe(1);
+    expect(msg.claimNonce).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm --filter @nokto/plugin-kit test`
+Expected: FAIL — module not found.
+
+- [ ] **Step 3: Implement the verifier surface**
+
+```typescript
+// packages/plugin-kit/src/verifier.ts
+import { AssuranceTier, type DisclosurePredicate } from '@nokto/schema';
+import { verifyDisclosure } from '@nokto/sdk/verify';
+
+export interface VerifierPlugin<T> {
+  name: string;
+  evaluate(disclosure: unknown): Promise<T & { approved: boolean; reason?: string }>;
+}
+
+export function defineVerifier<T>(cfg: {
+  name: string;
+  predicate: Pick<DisclosurePredicate, 'threshold' | 'minTier' | 'currency'>;
+  onAccepted: (r: { reference: string }) => T;
+}): VerifierPlugin<T> {
+  return {
+    name: cfg.name,
+    async evaluate(disclosure: any) {
+      const valid = await verifyDisclosure(disclosure);
+      if (!valid) {
+        return { approved: false, reason: 'proof did not verify' } as any;
+      }
+      // Lower tier value is stronger. A weaker tier than required is refused
+      // here as well as in-circuit, so a misconfigured verifier still fails safe.
+      if (disclosure.minTier > cfg.predicate.minTier) {
+        return { approved: false, reason: 'insufficient assurance tier' } as any;
+      }
+      if (disclosure.threshold < cfg.predicate.threshold) {
+        return { approved: false, reason: 'threshold below requirement' } as any;
+      }
+      return { approved: true, ...cfg.onAccepted({ reference: disclosure.reference }) } as any;
+    },
+  };
+}
+```
+
+- [ ] **Step 4: Implement the issuer surface**
+
+```typescript
+// packages/plugin-kit/src/issuer.ts
+import { PROTOCOL, type SignedIncomeMessage, type AssuranceTier } from '@nokto/schema';
+import { randomBytes } from 'node:crypto';
+
+export interface IssuerAdapter<TPayout> {
+  name: string;
+  build(payout: TPayout): SignedIncomeMessage;
+}
+
+export function defineIssuerAdapter<TPayout>(cfg: {
+  name: string;
+  tier: AssuranceTier;
+  issuerKeyId?: string;
+  toClaim: (p: TPayout) => Omit<SignedIncomeMessage,
+    'version' | 'tier' | 'issuerKeyId' | 'claimNonce'>;
+}): IssuerAdapter<TPayout> {
+  return {
+    name: cfg.name,
+    build(payout: TPayout): SignedIncomeMessage {
+      return {
+        ...cfg.toClaim(payout),
+        version: PROTOCOL.SIGNED_MESSAGE_VERSION,
+        tier: cfg.tier,
+        issuerKeyId: cfg.issuerKeyId ?? '0x' + '00'.repeat(32),
+        // Fresh per claim. A reused nonce is rejected on-chain as a replay.
+        claimNonce: '0x' + randomBytes(32).toString('hex'),
+      };
+    },
+  };
+}
+```
+
+Note the adapter *builds* the message but never signs it — signing requires
+the issuer's key, which lives in the platform. Anyone verifies; only the key
+holder issues.
+
+- [ ] **Step 5: Run the tests and confirm they pass**
+
+Run: `pnpm --filter @nokto/plugin-kit test`
+Expected: PASS, 3 tests.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/plugin-kit/
+git commit -m "feat(plugin-kit): add verifier and issuer adapter surfaces"
+```
