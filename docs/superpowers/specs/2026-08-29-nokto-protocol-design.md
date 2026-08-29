@@ -31,7 +31,7 @@ Nokto is not a privacy feature bolted onto a ledger. The central claim — *prov
 
 ### 2.1 Vocabulary
 
-This vocabulary is normative. `@nokto/schema` and every public interface use these terms.
+This vocabulary is normative. `@nokto-network/schema` and every public interface use these terms.
 
 | Term | Meaning |
 |---|---|
@@ -67,7 +67,7 @@ Everything else is an application of these four. Credit underwriting is a verifi
 
 An agent account is an account whose holder type is `agent`, with a composition to its owner. Nothing else differs. It receives income under the same rules, its income carries the same assurance tiers, and it composes upward under the same entitlement mechanics.
 
-This is a deliberate design constraint, not an incidental one: **the moment agents require their own account type, their own circuits, or their own claim format, the design has gone wrong.** Holder type is polymorphic from the first line of `@nokto/schema` precisely so that the agent economy costs no additional protocol surface.
+This is a deliberate design constraint, not an incidental one: **the moment agents require their own account type, their own circuits, or their own claim format, the design has gone wrong.** Holder type is polymorphic from the first line of `@nokto-network/schema` precisely so that the agent economy costs no additional protocol surface.
 
 ### 2.4 Assurance tiers
 
@@ -171,9 +171,9 @@ contracts/
     ├── schnorr.compact    in-circuit Jubjub Schnorr (until stdlib ships jubjubSchnorrVerify)
     └── identity.compact   domain-separated derived identity
 packages/
-├── schema/            @nokto/schema
-├── sdk/               @nokto/sdk
-└── plugin-kit/        @nokto/plugin-kit
+├── schema/            @nokto-network/schema
+├── sdk/               @nokto-network/sdk
+└── plugin-kit/        @nokto-network/plugin-kit
 examples/
 ├── reference-verifier/     a minimal lender consuming a disclosure
 └── reference-issuer/       a minimal issuer producing signed income claims
@@ -181,7 +181,19 @@ docs/
 └── governance/boundary.md                canonical copy; no private duplicate
 ```
 
-### 5.1 `@nokto/schema`
+### 5.0 A note on the npm scope
+
+Packages publish under **`@nokto-network`**, matching the GitHub organisation
+exactly, so an integrator who finds the repository finds the packages and vice
+versa.
+
+The bare `@nokto` scope was unavailable — reserved, with zero published
+packages. That makes it a candidate for npm's name-dispute process for
+inactive names, worth filing in parallel, but not worth blocking on. If it is
+ever released, add it as an alias; do not migrate. A published package name is
+permanent in practice, because every integrator's lockfile pins it.
+
+### 5.1 `@nokto-network/schema`
 
 The wire contract, and the most consequential package in the repository. **Zero runtime dependencies.** Strict semantic versioning: a breaking change here breaks every integrator, every plugin, and the platform simultaneously.
 
@@ -191,7 +203,7 @@ Defines: the account and holder model; the composition record with its attributi
 
 **The signed-message layout is the highest-risk element in the package.** It is the exact byte sequence an issuer signs and a circuit verifies. A change to it invalidates every previously issued claim. It is versioned independently of the package and is append-only.
 
-### 5.2 `@nokto/sdk`
+### 5.2 `@nokto-network/sdk`
 
 Builds operations, generates proofs, submits transactions, verifies disclosures. Wraps `@midnight-ntwrk/*`.
 
@@ -199,7 +211,7 @@ Its API follows **`prepare → prove → submit`**, adapted from the custody-pre
 
 `verifyDisclosure()` is deliberately dependency-light and standalone: a verifier must be able to check a Nokto proof without adopting the rest of the SDK.
 
-### 5.3 `@nokto/plugin-kit`
+### 5.3 `@nokto-network/plugin-kit`
 
 Two extension surfaces, both of which third parties must be able to build against without Nokto's involvement — which is precisely what places them in the public repository:
 
@@ -265,7 +277,7 @@ Committed with `persistentCommit` under a domain separator. A fold verifies the 
 
 Then, in order:
 
-1. **`@nokto/schema`** — types, the signed-message layout, the predicate language, conformance vectors. Nothing depends on Midnight; this package is pure data.
+1. **`@nokto-network/schema`** — types, the signed-message layout, the predicate language, conformance vectors. Nothing depends on Midnight; this package is pure data.
 2. **`lib/identity.compact`, `lib/schnorr.compact`** — derived identity and in-circuit signature verification, with the recipient-binding requirement of §4.5 enforced and tested by a replay-attack test that must fail.
 3. **`issuer-registry`** — register, revoke, resolve key → tier.
 4. **`passport`** — commitment registry with holder-type binding.
@@ -273,8 +285,8 @@ Then, in order:
 6. **`composition`** — create with acyclicity and conservation checks, revoke.
 7. **`entitlement`** — the bounded fold; claim against an entitlement weight.
 8. **`disclosure`** — the aggregate predicate circuit, with `minTier` bound into the statement.
-9. **`@nokto/sdk`** — `prepare → prove → submit`, plus standalone `verifyDisclosure()`.
-10. **`@nokto/plugin-kit`** and both reference implementations.
+9. **`@nokto-network/sdk`** — `prepare → prove → submit`, plus standalone `verifyDisclosure()`.
+10. **`@nokto-network/plugin-kit`** and both reference implementations.
 
 **Acceptance.** Every contract compiles *and executes*. Conformance vectors pass. Every invariant in §3 has a test that proves the violating case is rejected — an attempted cycle, an over-100% entitlement sum, a double-fold, a replayed issuer signature, a tier-1 proof over tier-3 income, and an authorization attempt via `ownPublicKey()`.
 

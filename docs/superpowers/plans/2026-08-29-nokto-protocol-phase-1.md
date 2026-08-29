@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the public Nokto protocol — `@nokto/schema`, the Compact contracts, and `@nokto/sdk` — to the point where a registered issuer's signed income claim can be received into a vault, composed to a principal, and disclosed to a verifier as a ZK proof that reveals nothing but the predicate result.
+**Goal:** Build the public Nokto protocol — `@nokto-network/schema`, the Compact contracts, and `@nokto-network/sdk` — to the point where a registered issuer's signed income claim can be received into a vault, composed to a principal, and disclosed to a verifier as a ZK proof that reveals nothing but the predicate result.
 
 **Architecture:** One deployed Compact contract assembled from modules. Accounts, income logs, vault positions, and compositions are commitments in `HistoricMerkleTree`s; amounts never touch the ledger. Aggregation is hierarchical — each account commits to a running aggregate, and a composition folds a child's already-committed aggregate upward in one bounded step, because Compact forbids recursion and unbounded loops.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - **Everything committed here is published permanently.** No credentials, no real fixtures, no partner names, no commercial terms — in code, comments, or commit messages.
-- **`@nokto/schema` has zero runtime dependencies.** Strict semver; the signed-message layout is append-only and versioned independently.
+- **`@nokto-network/schema` has zero runtime dependencies.** Strict semver; the signed-message layout is append-only and versioned independently.
 - **Authorization is never gated on `ownPublicKey()`.** It is prover-claimed and unbound to the signer. Use domain-separated derived identity: `persistentHash<Vector<2, Bytes<32>>>([pad(32, "<domain>"), sk])`.
 - **Every hash and commitment carries a distinct domain separator.** Commitment and nullifier domains must differ or the two are linkable.
 - **No ledger field ever holds an amount or a balance.** Shielded balances are not public; writing one publishes what shielding protects.
@@ -98,7 +98,7 @@ git commit -m "chore: verify Midnight assumptions by execution before Phase 1"
 
 ---
 
-### Task 2: `@nokto/schema` — types and constants
+### Task 2: `@nokto-network/schema` — types and constants
 
 **Files:**
 - Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`
@@ -141,7 +141,7 @@ describe('schema constants', () => {
 
 - [ ] **Step 2: Run it and confirm it fails**
 
-Run: `pnpm --filter @nokto/schema test`
+Run: `pnpm --filter @nokto-network/schema test`
 Expected: FAIL — cannot resolve `../src/index.js`.
 
 - [ ] **Step 3: Implement the constants**
@@ -260,7 +260,7 @@ export interface DisclosurePredicate {
 
 - [ ] **Step 5: Run the tests and confirm they pass**
 
-Run: `pnpm --filter @nokto/schema test`
+Run: `pnpm --filter @nokto-network/schema test`
 Expected: PASS, 3 tests.
 
 - [ ] **Step 6: Commit**
@@ -272,7 +272,7 @@ git commit -m "feat(schema): add account, composition, income, and disclosure ty
 
 ---
 
-### Task 3: `@nokto/schema` — conformance vectors
+### Task 3: `@nokto-network/schema` — conformance vectors
 
 Vectors are how a third party proves their implementation agrees with ours, and how we catch schema/circuit drift.
 
@@ -310,7 +310,7 @@ describe('signed message encoding', () => {
 
 - [ ] **Step 2: Run it and confirm it fails**
 
-Run: `pnpm --filter @nokto/schema test vectors`
+Run: `pnpm --filter @nokto-network/schema test vectors`
 Expected: FAIL — `encodeSignedMessage` is not exported.
 
 - [ ] **Step 3: Implement the encoder**
@@ -398,7 +398,7 @@ Run the encoder once, paste the real hex over `FILL_FROM_FIRST_RUN`, and confirm
 
 - [ ] **Step 5: Run the tests and confirm they pass**
 
-Run: `pnpm --filter @nokto/schema test`
+Run: `pnpm --filter @nokto-network/schema test`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -753,7 +753,7 @@ Expected: PASS, 4 tests. **The replay and tamper tests are the important ones** 
 ```typescript
 // contracts/test/message-agreement.test.ts
 import { describe, it, expect } from 'vitest';
-import { encodeSignedMessage, VECTORS } from '@nokto/schema';
+import { encodeSignedMessage, VECTORS } from '@nokto-network/schema';
 import { pureCircuits } from '../managed/account/contract/index.js';
 
 describe('schema and circuit agree on the signed message', () => {
@@ -1201,14 +1201,14 @@ git commit -m "feat(contracts): add tier-bound income disclosure predicate"
 
 ---
 
-### Task 11: `@nokto/sdk` — prepare, prove, submit, verify
+### Task 11: `@nokto-network/sdk` — prepare, prove, submit, verify
 
 **Files:**
 - Create: `packages/sdk/package.json`, `packages/sdk/src/{index,prepare,prove,submit,verify}.ts`
 - Test: `packages/sdk/test/sdk.test.ts`
 
 **Interfaces:**
-- Consumes: `@nokto/schema`, the managed contract outputs.
+- Consumes: `@nokto-network/schema`, the managed contract outputs.
 - Produces: `prepareRecordIncome`, `prepareCompose`, `prepareDisclosure`, `prove`, `submit`, `verifyDisclosure`.
 
 - [ ] **Step 1: Write the failing test**
@@ -1239,14 +1239,14 @@ describe('sdk', () => {
 
 - [ ] **Step 2: Run it and confirm it fails**
 
-Run: `pnpm --filter @nokto/sdk test`
+Run: `pnpm --filter @nokto-network/sdk test`
 Expected: FAIL — module not found.
 
 - [ ] **Step 3: Implement `prepare`, `prove`, `submit`**
 
 ```typescript
 // packages/sdk/src/prepare.ts
-import type { DisclosurePredicate } from '@nokto/schema';
+import type { DisclosurePredicate } from '@nokto-network/schema';
 
 export interface UnprovenOperation {
   kind: 'income' | 'composition' | 'disclosure' | 'claim';
@@ -1273,7 +1273,7 @@ export async function prepareDisclosure(
 
 - [ ] **Step 4: Run the tests and confirm they pass**
 
-Run: `pnpm --filter @nokto/sdk test`
+Run: `pnpm --filter @nokto-network/sdk test`
 Expected: PASS, 2 tests.
 
 - [ ] **Step 5: Commit**
@@ -1303,8 +1303,8 @@ The acceptance test for everything above. It must run twice: once with a `person
 ```typescript
 // test/e2e/vertical-slice.test.ts
 import { describe, it, expect } from 'vitest';
-import { HolderType } from '@nokto/schema';
-import { verifyDisclosure } from '@nokto/sdk/verify';
+import { HolderType } from '@nokto-network/schema';
+import { verifyDisclosure } from '@nokto-network/sdk/verify';
 
 describe.each([HolderType.Person, HolderType.Agent])(
   'vertical slice with a %s earner', (holderType) => {
@@ -1388,7 +1388,7 @@ never inverts; the public repo never references the private one); the
 five-step "which repo does this belong in?" test; the four worked boundary
 cases (tier definitions vs. procedures, registry format vs. admission,
 predicate language vs. underwriting model, entitlement enforcement vs.
-regulatory mapping); and the local-override policy for `@nokto/*`.
+regulatory mapping); and the local-override policy for `@nokto-network/*`.
 
 - [ ] **Step 2: Update `CLAUDE.md`**
 
@@ -1533,7 +1533,7 @@ git commit -m "feat(contracts): add passport registry with polymorphic holder ty
 
 ---
 
-### Task 15: `@nokto/plugin-kit` — verifier and issuer extension surfaces
+### Task 15: `@nokto-network/plugin-kit` — verifier and issuer extension surfaces
 
 **Execute after Task 11.** These are the two surfaces third parties must be
 able to build against without Nokto's involvement, which is exactly what
@@ -1545,7 +1545,7 @@ places them in the public repository.
 - Test: `packages/plugin-kit/test/plugin-kit.test.ts`
 
 **Interfaces:**
-- Consumes: `@nokto/schema`, `verifyDisclosure` from `@nokto/sdk/verify`.
+- Consumes: `@nokto-network/schema`, `verifyDisclosure` from `@nokto-network/sdk/verify`.
 - Produces: `defineVerifier`, `defineIssuerAdapter`, `VerifierPlugin`, `IssuerAdapter`.
 
 - [ ] **Step 1: Write the failing test**
@@ -1596,15 +1596,15 @@ describe('plugin kit', () => {
 
 - [ ] **Step 2: Run it and confirm it fails**
 
-Run: `pnpm --filter @nokto/plugin-kit test`
+Run: `pnpm --filter @nokto-network/plugin-kit test`
 Expected: FAIL — module not found.
 
 - [ ] **Step 3: Implement the verifier surface**
 
 ```typescript
 // packages/plugin-kit/src/verifier.ts
-import { AssuranceTier, type DisclosurePredicate } from '@nokto/schema';
-import { verifyDisclosure } from '@nokto/sdk/verify';
+import { AssuranceTier, type DisclosurePredicate } from '@nokto-network/schema';
+import { verifyDisclosure } from '@nokto-network/sdk/verify';
 
 export interface VerifierPlugin<T> {
   name: string;
@@ -1641,7 +1641,7 @@ export function defineVerifier<T>(cfg: {
 
 ```typescript
 // packages/plugin-kit/src/issuer.ts
-import { PROTOCOL, type SignedIncomeMessage, type AssuranceTier } from '@nokto/schema';
+import { PROTOCOL, type SignedIncomeMessage, type AssuranceTier } from '@nokto-network/schema';
 import { randomBytes } from 'node:crypto';
 
 export interface IssuerAdapter<TPayout> {
@@ -1678,7 +1678,7 @@ holder issues.
 
 - [ ] **Step 5: Run the tests and confirm they pass**
 
-Run: `pnpm --filter @nokto/plugin-kit test`
+Run: `pnpm --filter @nokto-network/plugin-kit test`
 Expected: PASS, 3 tests.
 
 - [ ] **Step 6: Commit**
