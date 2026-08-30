@@ -1531,7 +1531,17 @@ git commit -m "feat(contracts): add grant-gated income disclosure predicate"
 - Consumes: `@nokto-network/schema`, the managed contract outputs.
 - Produces: `prepareRecordIncome`, `prepareCompose`, `prepareDisclosure`, `prove`, `submit`, `verifyDisclosure`.
 
-- [ ] **Step 1: Write the failing test**
+**`prepare -> prove -> submit` is a custody boundary, not a convenience.** `prepare` runs anywhere; `prove` runs where the secrets are and is the only step that touches `proverInputs`; `submit` carries the proof and public arguments and nothing else. A service can offer prepare and submit without ever being able to see witness data — the types enforce it rather than a policy promising it. `submit` **also checks at runtime**, because types vanish and this is the exact boundary where a mistake puts a user's secrets on the wire.
+
+**Inject the `Prover` and `Submitter`.** The SDK must not reach for a network endpoint of its own. Proof generation on Midnight is client-side regardless, and injection lets an integrator see from their own code that nothing leaves the machine.
+
+**`prepare*` must not accept identifiers the circuit derives.** No `recipientId` on `prepareRecordIncome`, no `sourceId` on `prepareCompose`, no `principalId` on `prepareGrant`. Accepting them would reintroduce, at the SDK boundary, exactly the forgeries the circuits were written to prevent. Test their absence.
+
+**`verifyDisclosure` lives at its own entry point and imports NOTHING** — not even `@nokto-network/schema`. A verifier is not an integrator, and should not inherit our release cadence to check a proof. This is structural, so test it structurally: a behavioural test keeps passing right up until someone adds an import.
+
+**Check the claim before the proof, and reject a tier mismatch in both directions.** A cryptographically valid proof of a *different statement* is the dangerous case, because it looks like success. Accepting a stronger tier than requested is also refused: silently taking it means the verifier's records say it checked something it did not.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // packages/sdk/test/sdk.test.ts
@@ -1557,12 +1567,12 @@ describe('sdk', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm --filter @nokto-network/sdk test`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Implement `prepare`, `prove`, `submit`**
+- [x] **Step 3: Implement `prepare`, `prove`, `submit`**
 
 ```typescript
 // packages/sdk/src/prepare.ts
@@ -1591,12 +1601,12 @@ export async function prepareDisclosure(
 
 `prove(op, providers)` calls the contract's circuit through `@midnight-ntwrk/midnight-js` to produce the proof; `submit(proved, providers)` broadcasts. Keep `verify.ts` free of any import from `prepare.ts` or the Midnight providers so a verifier can depend on it alone.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: `pnpm --filter @nokto-network/sdk test`
 Expected: PASS, 2 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/sdk/

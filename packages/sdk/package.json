@@ -1,0 +1,25 @@
+{
+  "name": "@nokto-network/sdk",
+  "version": "0.0.0",
+  "description": "Prepare, prove, and submit Nokto operations, and verify disclosures. Proof generation stays on the caller's machine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./verify": { "types": "./dist/verify.d.ts", "default": "./dist/verify.js" }
+  },
+  "files": ["dist"],
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "pretest": "pnpm --filter @nokto-network/schema build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@nokto-network/schema": "workspace:*"
+  },
+  "sideEffects": false
+}

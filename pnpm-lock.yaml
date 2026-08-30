@@ -29,6 +29,12 @@ importers:
 
   packages/schema: {}
 
+  packages/sdk:
+    dependencies:
+      '@nokto-network/schema':
+        specifier: workspace:*
+        version: link:../schema
+
 packages:
 
   '@esbuild/aix-ppc64@0.28.2':
