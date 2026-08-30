@@ -245,6 +245,52 @@ versioning rule now applies to a field-element layout.
 
 ---
 
+## Follow-on finding — `degradeToTransient` is unsafe for identities
+
+Not one of the five assumptions. Found while working out how a 32-byte identity
+reaches the `Vector<size, Field>` message that `jubjubSchnorrVerify` requires.
+
+`degradeToTransient(b: Bytes<32>): Field` is the obvious conversion, and it is
+**lossy in a way that breaks the security requirement in spec §4.5.**
+
+**It silently discards the entire least-significant byte.** Varying each of the
+32 byte positions in turn, 31 change the output and byte 31 does not. 256 inputs
+differing only in their low byte collapse to **one** field value.
+
+Had the signed message packed `recipientId` this way, two account identities
+differing only in their last byte would produce **the same signed message**. An
+attacker grinds an account id matching a victim's first 31 bytes — 256 tries —
+then replays the issuer's signature into their own account. The recipient
+binding that §4.5 calls a security requirement would be defeated by the
+encoding, silently, with every signature still verifying.
+
+### The construction that is safe
+
+Carry each `Bytes<32>` as **two** field elements of 16 bytes each. `Bytes<32>` is
+indexable and bytes cast to `Field`, so the halves are built by unrolled Horner
+evaluation. Each half is exactly 128 bits — comfortably under the 255-bit field
+modulus, so neither is reduced:
+
+```compact
+export pure circuit bytes32ToFields(b: Bytes<32>): Vector<2, Field> {
+  const hi: Field = (b[0] as Field) * 2^120 + … + (b[15] as Field);
+  const lo: Field = (b[16] as Field) * 2^120 + … + (b[31] as Field);
+  return [hi, lo];
+}
+```
+
+**Evidence.** `spikes/verify/contracts/encode_probe.compact`,
+`spikes/verify/encode.test.ts` — 6 tests, all passing. Every one of the 32 byte
+positions changes the output; 256 inputs differing only in the low byte give 256
+distinct results; all-ones yields exactly `2^128 - 1` in both halves; and the
+circuit agrees with an independent TypeScript reference implementation.
+
+**Consequence.** `degradeToTransient` is banned from any signed or committed
+value in this protocol. It is a *transient* helper, and the name is the only
+warning the toolchain gives.
+
+---
+
 ## Assumption 5 — `HistoricMerkleTree` at depth
 
 **Claim.** `HistoricMerkleTree<20, Bytes<32>>` accepts a membership path built
@@ -285,7 +331,9 @@ proof. Every task that touches a Merkle tree must state which pair it uses.
 
 1. **Task 3 (`encodeSignedMessage`) must be rewritten.** The canonical signed
    message is `Vector<n, Field>`, not a byte string. Fixed-width big-endian byte
-   packing does not survive contact with `jubjubSchnorrVerify`.
+   packing does not survive contact with `jubjubSchnorrVerify`. Every `Bytes<32>`
+   field occupies **two** message slots via `bytes32ToFields`; `degradeToTransient`
+   must not be used, for the reason above.
 2. **Task 5 (`issuer-registry`) stores a `JubjubPoint` verifying key**, derived
    off-chain. There is no in-circuit key derivation to fall back on.
 3. **Task 6's signature polyfill is deleted.** `jubjubSchnorrVerify` is in the
