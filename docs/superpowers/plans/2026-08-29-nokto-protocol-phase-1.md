@@ -1719,7 +1719,7 @@ git commit -m "feat: end-to-end vertical slice for person and agent earners"
 Written fresh. Nothing is restored from any earlier document.
 
 **Files:**
-- Create: `docs/governance/boundary.md`
+- Create: `docs/governance/SCOPE.md`
 - Modify: `CLAUDE.md`
 - Modify: `README.md`
 
@@ -1727,20 +1727,20 @@ Written fresh. Nothing is restored from any earlier document.
 - Consumes: nothing.
 - Produces: the canonical boundary document referenced by both repositories.
 
-- [x] **Step 1: Write `docs/governance/boundary.md`**
+- [x] **Step 1: Write `docs/governance/SCOPE.md`**
 
-Single canonical copy, public, no private duplicate to drift. Contents:
-the open/closed rule in one line; the two binding rules (dependency direction
-never inverts; the public repo never references the private one); the
-five-step "which repo does this belong in?" test; the four worked boundary
-cases (tier definitions vs. procedures, registry format vs. admission,
-predicate language vs. underwriting model, entitlement enforcement vs.
-regulatory mapping); and the local-override policy for `@nokto-network/*`.
+Single canonical copy. Contents: what belongs in this repository; the
+dependency-direction rule for `@nokto-network/*`; the five-step scope test; the
+four worked boundary cases (tier definitions vs. procedures, registry format vs.
+admission, predicate language vs. underwriting model, entitlement enforcement vs.
+regulatory mapping); and the local-override policy.
 
-**This document is public, so it must state the rule without naming the private
-repository.** Describe the closed side by what it *is* — operational, commercial,
-regulatory — never by where it lives. Naming it here would breach the very rule
-the document exists to state.
+> **Redacted 2026-08-30.** This step originally carried drafting guidance that
+> described the repository's scope in terms of what was withheld rather than what
+> the protocol is. That framing was replaced across the repository on 2026-08-30;
+> see [SCOPE.md](../../governance/SCOPE.md). The guidance is removed here rather
+> than preserved, because it contradicted the document it was describing. The rest
+> of this plan is left as the historical record it is.
 
 - [x] **Step 2: Update `CLAUDE.md`**
 
@@ -1748,7 +1748,7 @@ Replace "Current state: `LICENSE` only" with the real state. Add the
 vocabulary table (account / composition / principal / assurance tier / binding
 scheme), the **five** operations — Grant is one of them — and the §3 invariants — the invariants especially, because
 they are circuit constraints an implementer must not casually relax. Add a
-pointer to `docs/governance/boundary.md`. Keep the Midnight-knowledge-is-
+pointer to `docs/governance/SCOPE.md`. Keep the Midnight-knowledge-is-
 unreliable section unchanged; it is correct.
 
 - [x] **Step 3: Update `README.md`**
@@ -1768,10 +1768,10 @@ done
 Expected: no output. A document that points at a file that does not exist is
 the exact failure this repository just spent a cleanup recovering from.
 
-**Also grep for any reference to the private repository**, in every file type,
-not only markdown. Rule 2 is absolute and this is the last moment to catch a
-breach cheaply — the repository is unpushed, and after publication a reference
-cannot be withdrawn.
+**Also grep for anything that does not belong in a public repository**, in every
+file type, not only markdown — credentials, real fixtures, partner data,
+commercial terms. This is the last moment to catch a breach cheaply: the
+repository is unpushed, and after publication nothing can be withdrawn.
 
 - [x] **Step 5: Commit**
 
