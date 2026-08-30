@@ -1,0 +1,66 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+
+// SPIKE — Task 1 Step 2 / Step 3.
+// Question: can a contract custody shielded value and release it only to a
+// caller who proves knowledge of a secret, and can it deliver to anyone but
+// the transaction caller?
+//
+// Not production code. Single-coin vault, no change handling, no nullifiers.
+
+export sealed ledger ownerId: Bytes<32>;
+export ledger held: QualifiedShieldedCoinInfo;
+export ledger hasFunds: Boolean;
+
+witness localSecretKey(): Bytes<32>;
+
+// Domain-separated derived identity. NOT ownPublicKey() — that is
+// prover-claimed and unbound to the signer.
+export circuit deriveIdentity(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([
+    pad(32, "nokto:spike:identity:v1"), sk
+  ]);
+}
+
+constructor() {
+  ownerId = disclose(deriveIdentity(localSecretKey()));
+  hasFunds = false;
+}
+
+// Anyone may fund the vault.
+export circuit depositShielded(coin: ShieldedCoinInfo): [] {
+  assert(!hasFunds, "vault already funded");
+  receiveShielded(disclose(coin));
+  held.writeCoin(disclose(coin),
+    right<ZswapCoinPublicKey, ContractAddress>(kernel.self()));
+  hasFunds = true;
+}
+
+// Only a caller who can produce the secret behind ownerId may withdraw.
+// Delivery is to the transaction caller (pull model).
+export circuit withdrawShielded(): ShieldedCoinInfo {
+  assert(hasFunds, "vault empty");
+  const caller = deriveIdentity(localSecretKey());
+  assert(disclose(caller == ownerId), "not the vault owner");
+  const result = sendShielded(
+    held,
+    left<ZswapCoinPublicKey, ContractAddress>(ownPublicKey()),
+    held.value);
+  hasFunds = false;
+  return result.sent;
+}
+
+// Step 3: same authorization, but delivery is aimed at an arbitrary third
+// party rather than the caller. Compiles? Executes? Does the recipient learn?
+export circuit withdrawToThirdParty(recipient: Bytes<32>): ShieldedCoinInfo {
+  assert(hasFunds, "vault empty");
+  const caller = deriveIdentity(localSecretKey());
+  assert(disclose(caller == ownerId), "not the vault owner");
+  const result = sendShielded(
+    held,
+    left<ZswapCoinPublicKey, ContractAddress>(
+      ZswapCoinPublicKey { bytes: disclose(recipient) }),
+    held.value);
+  hasFunds = false;
+  return result.sent;
+}

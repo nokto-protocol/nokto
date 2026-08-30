@@ -1,0 +1,22 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+
+// DOES NOT COMPILE — BY DESIGN. Evidence for Task 1 Step 4.
+//
+// Compact has no mutable locals. This is the natural way to write an
+// accumulating fold, and the compiler rejects it:
+//
+//   Exception: loop_accumulator.compact line 19 char 5:
+//     expected left-hand side of = to have an ADT type, received Uint<64>
+//
+// Only ledger ADT fields can be assigned. That is why the real fold is an
+// unrolled chain of const bindings emitted by gen-fold.py, and why MAX_FANIN
+// lives in generated contract source rather than in @nokto-network/schema.
+
+export pure circuit loopAccumulate(v: Vector<4, Uint<64>>): Uint<64> {
+  const acc: Uint<64> = 0;
+  for (const i of 0..4) {
+    acc = acc + v[i];
+  }
+  return acc;
+}

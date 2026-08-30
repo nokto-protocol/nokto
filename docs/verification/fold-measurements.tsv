@@ -1,0 +1,6 @@
+n	skip_zk_s	full_zk_s	zkir_bytes	keys_bytes	note
+2	0.0	0.0	21052	10005723	timings void: bc missing on this run; sizes are valid
+4	0.0	0.0	38163	19548540	timings void: bc missing on this run; sizes are valid
+8	0.0	0.0	72467	38617635	timings void: bc missing on this run; sizes are valid
+16	0.0	0.0	142048	38865532	timings void: bc missing on this run; sizes are valid
+32	-	-	-	-	aborted: --skip-zk still running at 13m42s / 15.9GB RSS
