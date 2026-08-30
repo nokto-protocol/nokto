@@ -7,75 +7,14 @@ import "../lib/identity" prefix identity_;
 // This is the trust anchor for tier 1. A tier is not a claim an issuer makes
 // about itself — it is bound to a key here by the admin, and the income circuit
 // reads it from this record rather than from the signed claim.
+//
+// Deployed standalone only for focused tests; the same logic is included into
+// the composed contract. See contracts/parts/issuers.compact.
 
 witness secretKey(): Bytes<32>;
 
-// The verifying key is a JubjubPoint. It is derived OFF-CHAIN — Compact has no
-// in-circuit jubjubSchnorrVerifyingKey — and registered here as a point.
-export struct IssuerRecord {
-  key: JubjubPoint;
-  tier: Uint<8>;
-  active: Boolean;
-}
-
-export ledger issuers: Map<Bytes<32>, IssuerRecord>;
-export sealed ledger admin: Bytes<32>;
+include "../parts/issuers";
 
 constructor() {
   admin = disclose(identity_deriveIdentity(secretKey()));
-}
-
-circuit requireAdmin(): [] {
-  // Derived identity, never ownPublicKey(): that value is prover-claimed and
-  // any caller can supply whatever the check expects.
-  assert(disclose(identity_deriveIdentity(secretKey()) == admin), "not authorized");
-}
-
-/**
- * The registry key for a verifying key.
- *
- * Binds BOTH coordinates. Hashing only X would collide a point with its
- * negation, letting one registration answer for two distinct keys.
- */
-export pure circuit issuerKeyId(keyX: Field, keyY: Field): Bytes<32> {
-  return persistentHash<Vector<3, Bytes<32>>>(
-    [pad(32, "nokto:issuer:key:v1"), keyX as Bytes<32>, keyY as Bytes<32>]);
-}
-
-export circuit registerIssuer(keyX: Field, keyY: Field, tier: Uint<8>): [] {
-  requireAdmin();
-  assert(disclose(tier) >= 1 && disclose(tier) <= 3, "invalid tier");
-
-  const keyId = issuerKeyId(disclose(keyX), disclose(keyY));
-  // Registration is create-only. Without this, calling registerIssuer again
-  // would silently overwrite a revoked record — reinstating a revoked issuer,
-  // possibly at a stronger tier, with no distinct operation to audit.
-  assert(!issuers.member(keyId), "already registered");
-
-  issuers.insert(keyId, IssuerRecord {
-    key: constructJubjubPoint(disclose(keyX), disclose(keyY)),
-    tier: disclose(tier),
-    active: true
-  });
-}
-
-/**
- * Revoke an issuer.
- *
- * The record is kept rather than removed: income already recorded under this
- * key stays auditable, and only future claims are refused.
- *
- * Revocation is PERMANENT for this key. There is no reinstate circuit, and
- * registerIssuer refuses a key it already knows. A key is normally revoked
- * because it was compromised, and a compromised key should never become
- * trusted again — an issuer recovering from one registers a fresh key, which
- * is a distinct, auditable event rather than a silent flag flip.
- */
-export circuit revokeIssuer(keyId: Bytes<32>): [] {
-  requireAdmin();
-  assert(issuers.member(disclose(keyId)), "unknown issuer");
-  const r = issuers.lookup(disclose(keyId));
-  issuers.insert(disclose(keyId), IssuerRecord {
-    key: r.key, tier: r.tier, active: false
-  });
 }

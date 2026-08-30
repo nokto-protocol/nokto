@@ -15,14 +15,19 @@ compile() {
   echo "ok"
 }
 
+# contracts/parts/*.compact are include fragments, not standalone contracts:
+# they have no pragma and rely on the includer's imports. Never compiled alone.
 echo "modules:"
 compile lib/identity.compact identity
 compile lib/subject.compact subject
+compile lib/message.compact message
 
 echo "contracts:"
 compile issuer-registry/issuer-registry.compact issuer-registry
 compile passport/passport.compact passport
+compile account/account.compact account
 
 echo "test harnesses:"
 compile test/harness/identity-harness.compact identity-harness
 compile test/harness/subject-harness.compact subject-harness
+compile test/harness/message-harness.compact message-harness

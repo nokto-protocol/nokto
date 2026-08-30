@@ -1,0 +1,89 @@
+// PART — included into a contract, not compiled on its own. The includer
+// supplies the pragma, the imports, and the `secretKey` witness.
+//
+// The trust anchor. An income event enters the log only if a registered, active
+// issuer signed it AND the signature binds the claim to this caller.
+
+witness claimSignature(): JubjubSchnorrSignature;
+
+// insertHash pairs with merkleTreePathRootNoLeafHash and pathForLeaf. The leaf
+// is already a commitment, so it must NOT be hashed again. Crossing the pairing
+// fails silently — checkRoot returns false rather than raising.
+export ledger incomeLog: HistoricMerkleTree<24, Bytes<32>>;
+export ledger usedClaimNonces: Set<Bytes<32>>;
+
+/**
+ * The published income event. The AMOUNT NEVER REACHES THE LEDGER — this is a
+ * commitment, and `claimNonce` is its randomness, so two identical payments do
+ * not produce identical commitments.
+ */
+export pure circuit incomeCommitment(
+  recipientId: Bytes<32>,
+  amount: Uint<128>,
+  occurredAt: Uint<64>,
+  tier: Uint<8>,
+  claimNonce: Bytes<32>
+): Bytes<32> {
+  return persistentCommit<Vector<5, Bytes<32>>>(
+    [pad(32, "nokto:income:commit:v1"),
+     recipientId,
+     amount as Field as Bytes<32>,
+     occurredAt as Field as Bytes<32>,
+     tier as Field as Bytes<32>],
+    claimNonce);
+}
+
+/**
+ * Record an income event against the caller's account.
+ *
+ * `tier` is a parameter because the issuer signs it — but the REGISTRY governs
+ * it. The circuit asserts the signed tier equals the registered tier, so an
+ * issuer cannot promote itself by signing a stronger number, and the claim the
+ * issuer actually made cannot be silently reinterpreted.
+ */
+export circuit recordIncome(
+  version: Uint<16>,
+  amount: Uint<128>,
+  currency: Uint<64>,
+  occurredAt: Uint<64>,
+  issuerKeyId: Bytes<32>,
+  tier: Uint<8>,
+  claimNonce: Bytes<32>
+): [] {
+  // 1. The claim names this caller, derived from their secret. Without this
+  //    binding, anyone observing a valid signature could replay it into their
+  //    own account.
+  const recipientId = identity_deriveIdentity(secretKey());
+
+  // 2. The recipient must have a live subject binding. Income cannot accrue to
+  //    a subject that was never bound or has been retired.
+  assert(bindings.member(disclose(recipientId)), "recipient not bound");
+  const binding = bindings.lookup(disclose(recipientId));
+  assert(disclose(subject_isUsable(binding, subject_schemeSelfAsserted())),
+    "subject binding not usable");
+
+  // 3. The issuer must be registered AND still active.
+  assert(issuers.member(disclose(issuerKeyId)), "unknown issuer");
+  const issuer = issuers.lookup(disclose(issuerKeyId));
+  assert(disclose(issuer.active), "issuer revoked");
+
+  // 4. The signed tier must match what the registry grants this issuer.
+  assert(disclose(tier == issuer.tier), "tier does not match registry");
+
+  // 5. The signature must verify over the exact eleven-slot layout. Tampering
+  //    with any field changes the message and fails here.
+  const msg = message_buildClaimMessage(
+    version, recipientId, amount, currency, occurredAt,
+    issuerKeyId, tier, claimNonce);
+  assert(jubjubSchnorrVerify<11>(msg, claimSignature(), issuer.key),
+    "issuer signature invalid");
+
+  // 6. One-shot. A nonce may never be spent twice, or one signed claim could be
+  //    recorded repeatedly to inflate an income total.
+  assert(!usedClaimNonces.member(disclose(claimNonce)), "claim already used");
+  usedClaimNonces.insert(disclose(claimNonce));
+
+  // 7. Commit the event.
+  incomeLog.insertHash(disclose(
+    incomeCommitment(recipientId, amount, occurredAt, tier, claimNonce)));
+}

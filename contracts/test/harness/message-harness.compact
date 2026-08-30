@@ -1,0 +1,18 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+import "../../lib/message" prefix message_;
+
+// TEST HARNESS, not deployed.
+
+export pure circuit bytes32ToFields(b: Bytes<32>): Vector<2, Field> {
+  return message_bytes32ToFields(b);
+}
+
+export pure circuit buildClaimMessage(
+  version: Uint<16>, recipientId: Bytes<32>, amount: Uint<128>,
+  currency: Uint<64>, occurredAt: Uint<64>, issuerKeyId: Bytes<32>,
+  tier: Uint<8>, claimNonce: Bytes<32>
+): Vector<11, Field> {
+  return message_buildClaimMessage(version, recipientId, amount, currency,
+                                   occurredAt, issuerKeyId, tier, claimNonce);
+}

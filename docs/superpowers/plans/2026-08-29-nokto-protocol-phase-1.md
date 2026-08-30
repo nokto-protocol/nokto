@@ -813,7 +813,11 @@ git commit -m "feat(contracts): add issuer registry with tier binding and admin 
 
 ### Task 6: `account` — income log with in-circuit signature verification
 
-The trust anchor. An income event enters the log only if a registered issuer signed it *and* the signature binds to this recipient.
+The trust anchor. An income event enters the log only if a registered, **active** issuer signed it *and* the signature binds the claim to this caller *and* the caller has a live subject binding.
+
+**The parts split, and why.** The spec's model is one deployed contract (§5). Compact's `include` is verbatim textual insertion, so ledger declarations and circuits from an included file become part of the includer. `contracts/parts/{issuers,passport,income}.compact` therefore hold the real definitions, and both the standalone test contracts and the composed `account.compact` include them. There is exactly one definition of each and no drift. Parts carry no pragma and rely on the includer's imports, so they are never compiled alone — they are excluded from the compile check.
+
+**The registry governs tier, not the issuer.** `tier` is a parameter because the issuer signs it, but the circuit asserts the signed tier equals the *registered* tier. Without that assertion an issuer registered at tier 3 could sign tier 1 and promote itself; with it, the tier is both signed (so it cannot be reinterpreted) and governed (so it cannot be inflated). Test both directions.
 
 **Files:**
 - Create: `contracts/account/account.compact`, `contracts/account/witnesses.ts`
@@ -824,7 +828,7 @@ The trust anchor. An income event enters the log only if a registered issuer sig
 - Consumes: `IssuerRecord`, `deriveIdentity`, the encoding from Task 3.
 - Produces: circuit `recordIncome(...)`; ledger `incomeLog`, `usedClaimNonces`.
 
-- [ ] **Step 1: Write the failing test — including the replay attack**
+- [x] **Step 1: Write the failing test — including the replay attack**
 
 ```typescript
 // contracts/test/account-income.test.ts
@@ -875,12 +879,12 @@ describe('recording income', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/account-income.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the circuit**
+- [x] **Step 3: Implement the circuit**
 
 ```compact
 // contracts/account/account.compact
@@ -965,7 +969,7 @@ Write the full Horner chains out — there are 32 terms and no loop can build th
 
 `issuerKey` unpacks the registered `JubjubPoint` verifying key. Note that key derivation has **no in-circuit equivalent** (`jubjubSchnorrVerifyingKey` is unbound in Compact), so the key is derived off-chain and registered as a point — see Task 5.
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/account/account.compact contracts/managed/account
@@ -974,7 +978,7 @@ pnpm vitest run contracts/test/account-income.test.ts
 
 Expected: PASS, 4 tests. **The replay and tamper tests are the important ones** — if either passes when it should throw, stop and fix before continuing.
 
-- [ ] **Step 5: Add a schema/circuit agreement test**
+- [x] **Step 5: Add a schema/circuit agreement test**
 
 ```typescript
 // contracts/test/message-agreement.test.ts
@@ -994,7 +998,7 @@ describe('schema and circuit agree on the signed message', () => {
 
 This is the test that catches the worst class of bug in the system: schema and circuit drifting apart so that signatures silently stop verifying.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add contracts/account/ contracts/lib/message.compact contracts/test/

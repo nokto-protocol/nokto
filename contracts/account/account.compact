@@ -1,0 +1,20 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+import "../lib/identity" prefix identity_;
+import "../lib/subject" prefix subject_;
+import "../lib/message" prefix message_;
+
+// The receiving account: subject binding, issuer registry, and income log
+// composed into one contract, which is how they deploy. The parts are separate
+// files for readability; `include` is verbatim, so there is one definition of
+// each and no drift between the standalone test contracts and this one.
+
+witness secretKey(): Bytes<32>;
+
+include "../parts/issuers";
+include "../parts/passport";
+include "../parts/income";
+
+constructor() {
+  admin = disclose(identity_deriveIdentity(secretKey()));
+}
