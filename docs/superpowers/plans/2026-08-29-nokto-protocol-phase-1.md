@@ -17,9 +17,15 @@
 - **Authorization is never gated on `ownPublicKey()`.** It is prover-claimed and unbound to the signer. Use domain-separated derived identity: `persistentHash<Vector<2, Bytes<32>>>([pad(32, "<domain>"), sk])`.
 - **Every hash and commitment carries a distinct domain separator.** Commitment and nullifier domains must differ or the two are linkable.
 - **No ledger field ever holds an amount or a balance.** Shielded balances are not public; writing one publishes what shielding protects.
-- **Loop bounds and Merkle depths are compile-time constants.** `2 <= depth <= 32`.
+- **Loop bounds and Merkle depths are compile-time constants.** `1 < depth <= 32`.
 - **Verify by execution, never by recall.** Training data on Compact and the Midnight SDK is unreliable. Compile *and run*.
-- **Pin every `@midnight-ntwrk/*` version.** Re-run Task 1 after any toolchain bump.
+- **Pin every `@midnight-ntwrk/*` version.** Task 1 pinned them: compact CLI 0.5.2, compiler 0.34.0, language 0.26.0, `compact-runtime` 0.19.0, `midnight-js` 4.1.1, `ledger` 4.0.0, `zswap` 4.0.0, `onchain-runtime` 0.3.0, pnpm 11.3.0, Node 25.9.0. Re-run Task 1 after any bump.
+- **`pragma language_version >= 0.26;`** in every contract.
+- **Compact has no mutable locals.** `const` is the only binding form; assignment is legal only to ledger ADT fields. Nothing accumulates in a loop — it is an unrolled chain, generated if long. `fold` is a reserved keyword and cannot name a circuit.
+- **`degradeToTransient` is banned from any signed or committed value.** It silently discards the least-significant byte of a `Bytes<32>`, which would let two identities differing only in their last byte sign the same message. Carry a `Bytes<32>` as two exact 128-bit field elements (`bytes32ToFields`, Task 3), or cast via `X as Bytes<32>`. This one is invisible at compile time and at run time — every signature still verifies.
+- **In-circuit signature verification is `jubjubSchnorrVerify<n>(msg, sig, vk)` from the standard library.** No polyfill. Its message is `Vector<n, Field>`, never bytes. There is no in-circuit key derivation, so issuer verifying keys are derived off-chain and registered as `JubjubPoint`.
+- **State which Merkle pairing you use.** `insert` pairs with `merkleTreePathRoot` and `findPathForLeaf`; `insertHash` pairs with `merkleTreePathRootNoLeafHash` and `pathForLeaf`. Crossing them **fails silently** — `checkRoot` returns false rather than raising. Depth is `1 < n <= 32`.
+- **pnpm 11 approves build scripts via `allowBuilds: { <pkg>: true }` in `pnpm-workspace.yaml`.** The older `onlyBuiltDependencies` list is ignored, and an unapproved build script makes `pnpm exec` itself fail, not just `pnpm install`.
 - **No disclosure without an active, user-issued grant.** A holder being *able* to construct
   a proof is not the same as having *permitted* one. Every disclosure circuit checks a grant
   that is scoped to one verifier and one predicate, time-bounded, and revocable. Selective
@@ -115,7 +121,7 @@ git commit -m "chore: verify Midnight assumptions by execution before Phase 1"
 - Test: `packages/schema/test/schema.test.ts`
 
 **Interfaces:**
-- Consumes: `MAX_DEPTH`, `MAX_FANIN` from Task 1.
+- Consumes: Task 1's verified constants — `MAX_FANIN = 16`, Merkle depths, and the toolchain pins in `docs/verification/2026-08-29-assumptions.md`.
 - Produces: `HolderType`, `AssuranceTier`, `AccountId`, `Composition`, `IncomeClaim`, `AccountAggregate`, `DisclosurePredicate`, `IssuerRecord`, `PROTOCOL`.
 
 - [ ] **Step 1: Write the failing test**
@@ -141,8 +147,11 @@ describe('schema constants', () => {
 
   it('pins protocol parameters that must match the circuits', () => {
     expect(PROTOCOL.MAX_DEPTH).toBeGreaterThanOrEqual(3);
-    expect(PROTOCOL.MAX_FANIN).toBeGreaterThanOrEqual(2);
+    // 16 is the measured value from Task 1, not a floor to be tuned. Asserted
+    // exactly, because the generated contract is built against this number.
+    expect(PROTOCOL.MAX_FANIN).toBe(16);
     expect(PROTOCOL.SIGNED_MESSAGE_VERSION).toBe(1);
+    expect(PROTOCOL.SIGNED_MESSAGE_FIELDS).toBe(11);
   });
 });
 ```
@@ -178,12 +187,25 @@ export type AssuranceTier = (typeof AssuranceTier)[keyof typeof AssuranceTier];
  */
 export const PROTOCOL = {
   MAX_DEPTH: 4,
-  MAX_FANIN: 8,
+  /**
+   * Measured in Task 1, not chosen. The proving key doubles from fan-in 2 to 4
+   * to 8 and then stops (x1.01 from 8 to 16) because PLONK pads to a
+   * power-of-two domain — so 8 and 16 cost the same to prove, and picking 8
+   * would pay for 16 and use half. Fan-in 32 does not compile on real hardware.
+   *
+   * The fold is generated, not parameterised (Compact has no mutable locals),
+   * so this constant DOCUMENTS what the deployed contract was generated with.
+   * Changing it here changes nothing until the contract is regenerated. Task 9
+   * asserts the two agree.
+   */
+  MAX_FANIN: 16,
   INCOME_LOG_DEPTH: 24,
   VAULT_DEPTH: 20,
   COMPOSITION_DEPTH: 16,
   PASSPORT_DEPTH: 20,
   SIGNED_MESSAGE_VERSION: 1,
+  /** Field elements in the canonical signed message. See Task 3. */
+  SIGNED_MESSAGE_FIELDS: 11,
 } as const;
 
 /**
@@ -312,9 +334,13 @@ git commit -m "feat(schema): add account, composition, income, and disclosure ty
 
 ---
 
-### Task 3: `@nokto-network/schema` — conformance vectors
+### Task 3: `@nokto-network/schema` — the canonical signed message
 
-Vectors are how a third party proves their implementation agrees with ours, and how we catch schema/circuit drift.
+Vectors are how a third party proves their implementation agrees with ours, and how we catch schema/circuit drift. This layout is **append-only forever** — every issuer signs it and every verifier depends on it — so it is worth getting exactly right once.
+
+**The message is a vector of field elements, not bytes.** `jubjubSchnorrVerify<size>` takes `Vector<size, Field>` (Task 1, Assumption 4). A byte string cannot be handed to it.
+
+**Every `Bytes<32>` occupies two slots.** The obvious conversion, `degradeToTransient`, **silently discards the least-significant byte** — verified in Task 1. Packing `recipientId` that way would let an attacker grind an account id matching a victim's first 31 bytes in 256 tries and replay the issuer's signature into their own account, with every signature still verifying. Each `Bytes<32>` is therefore split into two exact 128-bit halves. **`degradeToTransient` must not appear anywhere in this package.**
 
 **Files:**
 - Create: `packages/schema/src/vectors.ts`, `packages/schema/src/encode.ts`
@@ -322,28 +348,94 @@ Vectors are how a third party proves their implementation agrees with ours, and 
 
 **Interfaces:**
 - Consumes: `SignedIncomeMessage`, `DOMAIN`, `PROTOCOL` from Task 2.
-- Produces: `encodeSignedMessage(msg): Uint8Array`, `VECTORS`.
+- Produces: `bytes32ToFields(b): [bigint, bigint]`, `encodeSignedMessage(msg): bigint[]`, `VECTORS`.
+
+#### The layout
+
+Eleven field elements, fixed slots, append-only. New fields are appended and the version increments; a slot is never reordered, resized, or reused.
+
+| Slot | Content | Width |
+|---:|---|---|
+| 0 | `version` | 16 bits |
+| 1–2 | `recipientId` hi, lo | 128 + 128 |
+| 3 | `amount` (minor units) | 128 bits |
+| 4 | `currency` (8 ASCII bytes, big-endian) | 64 bits |
+| 5 | `occurredAt` (seconds since epoch) | 64 bits |
+| 6–7 | `issuerKeyId` hi, lo | 128 + 128 |
+| 8 | `tier` | 8 bits |
+| 9–10 | `claimNonce` hi, lo | 128 + 128 |
+
+Every slot is well under the ~255-bit field modulus, so nothing is reduced.
 
 - [ ] **Step 1: Write the failing test**
 
 ```typescript
 // packages/schema/test/vectors.test.ts
 import { describe, it, expect } from 'vitest';
-import { encodeSignedMessage, VECTORS } from '../src/index.js';
+import { bytes32ToFields, encodeSignedMessage, PROTOCOL, VECTORS } from '../src/index.js';
+
+const bytesOf = (hex: string) =>
+  Uint8Array.from(Buffer.from(hex.padStart(64, '0'), 'hex'));
+
+describe('bytes32ToFields', () => {
+  it('carries all 32 bytes — no position is discarded', () => {
+    const base = bytes32ToFields(new Uint8Array(32)).join(':');
+    for (let pos = 0; pos < 32; pos++) {
+      const b = new Uint8Array(32);
+      b[pos] = 0xff;
+      expect(bytes32ToFields(b).join(':'), `byte ${pos} was discarded`).not.toBe(base);
+    }
+  });
+
+  it('is injective over inputs differing only in the low byte', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 256; i++) {
+      seen.add(bytes32ToFields(bytesOf(i.toString(16).padStart(2, '0'))).join(':'));
+    }
+    expect(seen.size).toBe(256);
+  });
+
+  it('produces exact 128-bit halves at all-ones', () => {
+    expect(bytes32ToFields(bytesOf('f'.repeat(64)))).toEqual([
+      (1n << 128n) - 1n,
+      (1n << 128n) - 1n,
+    ]);
+  });
+});
 
 describe('signed message encoding', () => {
-  it('is byte-stable for the canonical vector', () => {
+  it('is stable for the canonical vector', () => {
     const v = VECTORS.signedMessage[0];
-    const encoded = encodeSignedMessage(v.input);
-    expect(Buffer.from(encoded).toString('hex')).toBe(v.expectedHex);
+    expect(encodeSignedMessage(v.input).map(String)).toEqual(v.expected);
+  });
+
+  it('has exactly the pinned number of slots', () => {
+    const v = VECTORS.signedMessage[0];
+    expect(encodeSignedMessage(v.input)).toHaveLength(PROTOCOL.SIGNED_MESSAGE_FIELDS);
   });
 
   it('changes when any field changes', () => {
     const v = VECTORS.signedMessage[0];
-    const base = encodeSignedMessage(v.input);
-    const altered = encodeSignedMessage({ ...v.input, amount: v.input.amount + 1n });
-    expect(Buffer.from(altered).toString('hex'))
-      .not.toBe(Buffer.from(base).toString('hex'));
+    const base = encodeSignedMessage(v.input).join(':');
+    for (const altered of [
+      { ...v.input, amount: v.input.amount + 1n },
+      { ...v.input, tier: 2 as const },
+      { ...v.input, occurredAt: v.input.occurredAt + 1n },
+      { ...v.input, currency: 'EUR' },
+    ]) {
+      expect(encodeSignedMessage(altered as typeof v.input).join(':')).not.toBe(base);
+    }
+  });
+
+  it('changes when the recipient differs only in its last byte', () => {
+    // The exact forgery degradeToTransient would have allowed.
+    const v = VECTORS.signedMessage[0];
+    const a = encodeSignedMessage(v.input).join(':');
+    const b = encodeSignedMessage({
+      ...v.input,
+      recipientId: v.input.recipientId.slice(0, -2) + 'ff',
+    }).join(':');
+    expect(b).not.toBe(a);
   });
 });
 ```
@@ -351,23 +443,13 @@ describe('signed message encoding', () => {
 - [ ] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm --filter @nokto-network/schema test vectors`
-Expected: FAIL — `encodeSignedMessage` is not exported.
+Expected: FAIL — `bytes32ToFields` is not exported.
 
 - [ ] **Step 3: Implement the encoder**
-
-Fixed-width, big-endian, no delimiters — the circuit reads fixed offsets.
 
 ```typescript
 // packages/schema/src/encode.ts
 import type { SignedIncomeMessage } from './income.js';
-
-const u = (value: bigint | number, bytes: number): Uint8Array => {
-  const out = new Uint8Array(bytes);
-  let v = BigInt(value);
-  for (let i = bytes - 1; i >= 0; i--) { out[i] = Number(v & 0xffn); v >>= 8n; }
-  if (v !== 0n) throw new RangeError(`value does not fit in ${bytes} bytes`);
-  return out;
-};
 
 const hex32 = (h: string): Uint8Array => {
   const s = h.startsWith('0x') ? h.slice(2) : h;
@@ -375,31 +457,58 @@ const hex32 = (h: string): Uint8Array => {
   return Uint8Array.from(Buffer.from(s, 'hex'));
 };
 
-const ascii = (s: string, bytes: number): Uint8Array => {
-  const out = new Uint8Array(bytes);
-  const b = Buffer.from(s, 'ascii');
-  if (b.length > bytes) throw new RangeError('string too long');
-  out.set(b, 0);
-  return out;
+const beUint = (b: Uint8Array, from: number, len: number): bigint => {
+  let v = 0n;
+  for (let i = from; i < from + len; i++) v = (v << 8n) | BigInt(b[i]);
+  return v;
 };
 
-/** Normative layout. Append-only: never reorder or resize an existing field. */
-export function encodeSignedMessage(m: SignedIncomeMessage): Uint8Array {
-  const parts = [
-    u(m.version, 2),
-    hex32(m.recipientId),
-    u(m.amount, 16),
-    ascii(m.currency, 8),
-    u(m.occurredAt, 8),
-    hex32(m.issuerKeyId),
-    u(m.tier, 1),
-    hex32(m.claimNonce),
+const fits = (v: bigint, bits: number, what: string): bigint => {
+  if (v < 0n || v >= 1n << BigInt(bits)) {
+    throw new RangeError(`${what} does not fit in ${bits} bits`);
+  }
+  return v;
+};
+
+/**
+ * Carry a 32-byte value into two field elements without loss.
+ *
+ * NOT degradeToTransient: that silently drops the least-significant byte, so
+ * two identities differing only in their last byte would sign the same message.
+ * Each half here is exactly 128 bits, well under the field modulus.
+ */
+export function bytes32ToFields(b: Uint8Array): [bigint, bigint] {
+  if (b.length !== 32) throw new RangeError('expected 32 bytes');
+  return [beUint(b, 0, 16), beUint(b, 16, 16)];
+}
+
+/**
+ * The normative signed message. Append-only: never reorder, resize, or reuse a
+ * slot. To add a field, append it and increment SIGNED_MESSAGE_VERSION.
+ */
+export function encodeSignedMessage(m: SignedIncomeMessage): bigint[] {
+  const currency = Buffer.from(m.currency, 'ascii');
+  if (currency.length > 8) throw new RangeError('currency must be at most 8 bytes');
+  const currencyPadded = new Uint8Array(8);
+  currencyPadded.set(currency, 0);
+
+  const [recipientHi, recipientLo] = bytes32ToFields(hex32(m.recipientId));
+  const [issuerHi, issuerLo] = bytes32ToFields(hex32(m.issuerKeyId));
+  const [nonceHi, nonceLo] = bytes32ToFields(hex32(m.claimNonce));
+
+  return [
+    fits(BigInt(m.version), 16, 'version'),
+    recipientHi,
+    recipientLo,
+    fits(m.amount, 128, 'amount'),
+    beUint(currencyPadded, 0, 8),
+    fits(m.occurredAt, 64, 'occurredAt'),
+    issuerHi,
+    issuerLo,
+    fits(BigInt(m.tier), 8, 'tier'),
+    nonceHi,
+    nonceLo,
   ];
-  const total = parts.reduce((n, p) => n + p.length, 0);
-  const out = new Uint8Array(total);
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
 }
 ```
 
@@ -426,15 +535,15 @@ export const VECTORS = {
     {
       name: 'canonical tier-1 claim',
       input: canonical,
-      // Generated once by running encodeSignedMessage(canonical) and pasted here.
-      // If this value ever changes, the wire format has broken.
-      expectedHex: 'FILL_FROM_FIRST_RUN',
+      // Generated once by running encodeSignedMessage(canonical) and pasted
+      // here as decimal strings. If this ever changes, the wire format broke.
+      expected: ['FILL_FROM_FIRST_RUN'],
     },
   ],
 } as const;
 ```
 
-Run the encoder once, paste the real hex over `FILL_FROM_FIRST_RUN`, and confirm the test then passes. This is the one place a literal is generated rather than reasoned out — it is a golden value by construction.
+Run the encoder once, paste the eleven decimal strings over the placeholder, and confirm the test passes. This is the one place a literal is generated rather than reasoned out — a golden value by construction.
 
 - [ ] **Step 5: Run the tests and confirm they pass**
 
@@ -445,7 +554,7 @@ Expected: PASS.
 
 ```bash
 git add packages/schema/
-git commit -m "feat(schema): add signed-message encoding and conformance vectors"
+git commit -m "feat(schema): add the canonical field-element signed message"
 ```
 
 ---
@@ -580,15 +689,16 @@ Expected: FAIL — managed output does not exist.
 
 ```compact
 // contracts/issuer-registry/issuer-registry.compact
-pragma language_version 0.23;
+pragma language_version >= 0.26;
 import CompactStandardLibrary;
 import "../lib/identity" prefix identity_;
 
 witness secretKey(): Bytes<32>;
 
+// The verifying key is a JubjubPoint. It is derived OFF-CHAIN — Compact has no
+// jubjubSchnorrVerifyingKey (Task 1) — and registered here as a point.
 export struct IssuerRecord {
-  keyX: Field;
-  keyY: Field;
+  key: JubjubPoint;
   tier: Uint<8>;
   active: Boolean;
 }
@@ -607,10 +717,13 @@ circuit requireAdmin(): [] {
 export circuit registerIssuer(keyX: Field, keyY: Field, tier: Uint<8>): [] {
   requireAdmin();
   assert(disclose(tier) >= 1 && disclose(tier) <= 3, "invalid tier");
-  const keyId = persistentHash<Vector<2, Bytes<32>>>(
-    [pad(32, "nokto:issuer:key:v1"), disclose(keyX) as Bytes<32>]);
+  // Bind the id to BOTH coordinates. Hashing only X would let two distinct
+  // points — a point and its negation share an X — collide on one id.
+  const keyId = persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "nokto:issuer:key:v1"),
+     disclose(keyX) as Bytes<32>, disclose(keyY) as Bytes<32>]);
   issuers.insert(keyId, IssuerRecord {
-    keyX: disclose(keyX), keyY: disclose(keyY),
+    key: constructJubjubPoint(disclose(keyX), disclose(keyY)),
     tier: disclose(tier), active: true
   });
 }
@@ -620,7 +733,7 @@ export circuit revokeIssuer(keyId: Bytes<32>): [] {
   assert(issuers.member(disclose(keyId)), "unknown issuer");
   const r = issuers.lookup(disclose(keyId));
   issuers.insert(disclose(keyId), IssuerRecord {
-    keyX: r.keyX, keyY: r.keyY, tier: r.tier, active: false
+    key: r.key, tier: r.tier, active: false
   });
 }
 ```
@@ -661,7 +774,7 @@ The trust anchor. An income event enters the log only if a registered issuer sig
 
 **Files:**
 - Create: `contracts/account/account.compact`, `contracts/account/witnesses.ts`
-- Modify: `contracts/lib/schnorr.compact` (only if Task 1 Step 5 showed no stdlib support)
+- Create: `contracts/lib/message.compact` — `bytes32ToFields` and `buildClaimMessage`, mirroring Task 3 slot for slot
 - Test: `contracts/test/account-income.test.ts`
 
 **Interfaces:**
@@ -728,17 +841,19 @@ Expected: FAIL — managed output does not exist.
 
 ```compact
 // contracts/account/account.compact
-pragma language_version 0.23;
+pragma language_version >= 0.26;
 import CompactStandardLibrary;
 import "../lib/identity" prefix identity_;
-import "../lib/schnorr" prefix schnorr_;
+import "../lib/message" prefix msg_;
 
+// jubjubSchnorrVerify and JubjubSchnorrSignature come from the standard
+// library — verified in Task 1. There is no lib/schnorr.compact to write.
 witness secretKey(): Bytes<32>;
-witness claimSignature(): schnorr_SchnorrSignature;
+witness claimSignature(): JubjubSchnorrSignature;
 
 export ledger incomeLog: HistoricMerkleTree<24, Bytes<32>>;
 export ledger usedClaimNonces: Set<Bytes<32>>;
-export ledger issuers: Map<Bytes<32>, Field>;   // keyId -> packed key/tier
+export ledger issuers: Map<Bytes<32>, IssuerRecord>;   // shared with Task 5
 
 export circuit recordIncome(
   recipientId: Bytes<32>,
@@ -758,9 +873,11 @@ export circuit recordIncome(
 
   // 3. The signature must verify over the exact signed-message layout.
   //    A tampered field changes the message and fails here.
-  const msg = buildClaimMessage(recipientId, amount, occurredAt,
-                                issuerKeyId, tier, claimNonce);
-  schnorr_schnorrVerify<8>(msg, claimSignature(), issuerKey(issuerKeyId));
+  //    Eleven field elements, matching @nokto-network/schema slot for slot.
+  const msg = msg_buildClaimMessage(recipientId, amount, occurredAt,
+                                    issuerKeyId, tier, claimNonce);
+  assert(jubjubSchnorrVerify<11>(msg, claimSignature(), issuerKey(issuerKeyId)),
+    "issuer signature invalid");
 
   // 4. One-shot: the nonce may never be reused.
   assert(!usedClaimNonces.member(disclose(claimNonce)), "claim already used");
@@ -777,7 +894,33 @@ export circuit recordIncome(
 }
 ```
 
-Implement `buildClaimMessage` to mirror `encodeSignedMessage` from Task 3 field-for-field, and `issuerKey` to unpack the registered key.
+Implement `contracts/lib/message.compact` so `buildClaimMessage` mirrors `encodeSignedMessage` from Task 3 **slot for slot**, returning `Vector<11, Field>`:
+
+```compact
+// contracts/lib/message.compact
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+
+// Carry a Bytes<32> into two exact 128-bit field elements.
+//
+// NOT degradeToTransient. That silently discards the least-significant byte
+// (Task 1), so two recipient ids differing only in their last byte would sign
+// the SAME message — 256 tries to forge. Verified in spikes/verify/encode.test.ts.
+export pure circuit bytes32ToFields(b: Bytes<32>): Vector<2, Field> {
+  const hi: Field = (b[0] as Field) * 1329227995784915872903807060280344576
+                  + (b[1] as Field) * 5192296858534827628530496329220096
+                  /* … bytes 2..14, each * 256^(15-i) … */
+                  + (b[15] as Field);
+  const lo: Field = (b[16] as Field) * 1329227995784915872903807060280344576
+                  /* … bytes 17..30 … */
+                  + (b[31] as Field);
+  return [hi, lo];
+}
+```
+
+Write the full Horner chains out — there are 32 terms and no loop can build them, because Compact has no mutable locals. Generate them with a script if you prefer, but commit the expanded source.
+
+`issuerKey` unpacks the registered `JubjubPoint` verifying key. Note that key derivation has **no in-circuit equivalent** (`jubjubSchnorrVerifyingKey` is unbound in Compact), so the key is derived off-chain and registered as a point — see Task 5.
 
 - [ ] **Step 4: Compile and run the tests**
 
@@ -811,7 +954,7 @@ This is the test that catches the worst class of bug in the system: schema and c
 - [ ] **Step 6: Commit**
 
 ```bash
-git add contracts/account/ contracts/lib/schnorr.compact contracts/test/
+git add contracts/account/ contracts/lib/message.compact contracts/test/
 git commit -m "feat(contracts): record income with in-circuit issuer signature verification"
 ```
 
@@ -1034,6 +1177,16 @@ git commit -m "feat(contracts): add composition graph with acyclicity and conser
 ---
 
 ### Task 9: `entitlement` — the bounded fold
+
+**Three constraints from Task 1 apply here, and they are easy to violate by reflex:**
+
+1. **Compact has no mutable locals.** `acc = acc + x` is rejected outright — only ledger ADT fields can be assigned. Anything that accumulates is an unrolled chain of `const` bindings, one per contributor. The circuit below folds a *single* source per call, so it needs no chain; a batched variant would.
+2. **`fold` is a reserved keyword.** A circuit cannot be named `fold`. `foldAggregate` is fine.
+3. **`degradeToTransient` is banned** — it silently drops a byte (Task 1). Use `X as Bytes<32>` or the two-field split from Task 3.
+
+**A design decision this task must settle, now that the numbers exist.** The circuit below folds one source per transaction, so a principal with forty income sources pays forty proofs. Task 1 measured a 16-way fold at 2,441 instructions with the *same* proving key as an 8-way (PLONK pads to a power-of-two domain) and a verifier key that is 2,119 bytes regardless of fan-in. Batching sixteen sources into one proof is therefore very close to free relative to batching eight, and roughly sixteen times cheaper than folding one at a time.
+
+Build the single-source circuit below first — it is the correctness baseline and every test here targets it. Then decide whether Phase 1 also ships `foldAggregateBatch` at `MAX_FANIN = 16`. If it does, the unrolled chain is generated (see `spikes/verify/gen-fold.py` for the throwaway ancestor of that build step) and a test must assert the generated fan-in equals `PROTOCOL.MAX_FANIN`, because the constant documents the contract rather than driving it.
 
 **Files:**
 - Create: `contracts/entitlement/entitlement.compact`
@@ -1572,7 +1725,7 @@ Expected: FAIL — managed output does not exist.
 
 ```compact
 // contracts/passport/passport.compact
-pragma language_version 0.23;
+pragma language_version >= 0.26;
 import CompactStandardLibrary;
 import "../lib/identity" prefix identity_;
 
@@ -1883,7 +2036,7 @@ Expected: FAIL — managed output does not exist.
 
 ```compact
 // contracts/consent/consent.compact
-pragma language_version 0.23;
+pragma language_version >= 0.26;
 import CompactStandardLibrary;
 import "../lib/identity" prefix identity_;
 

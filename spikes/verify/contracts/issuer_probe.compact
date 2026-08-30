@@ -1,0 +1,24 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+
+export struct IssuerRecord {
+  key: JubjubPoint;
+  tier: Uint<8>;
+  active: Boolean;
+}
+
+export ledger issuers: Map<Bytes<32>, IssuerRecord>;
+
+// Does binding the key id to BOTH coordinates compile, and via which cast?
+export pure circuit keyIdViaBytes(keyX: Field, keyY: Field): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "nokto:issuer:key:v1"), keyX as Bytes<32>, keyY as Bytes<32>]);
+}
+
+export circuit registerProbe(keyX: Field, keyY: Field, tier: Uint<8>): [] {
+  const keyId = keyIdViaBytes(disclose(keyX), disclose(keyY));
+  issuers.insert(keyId, IssuerRecord {
+    key: constructJubjubPoint(disclose(keyX), disclose(keyY)),
+    tier: disclose(tier), active: true
+  });
+}
