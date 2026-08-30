@@ -1,0 +1,4 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+
+include "../../parts/aggregate";

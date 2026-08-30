@@ -17,7 +17,46 @@ export interface AccountPrivateState {
   nonce: Uint8Array;
   /** income: the issuer's signature over the claim */
   signature: unknown;
+  /** income/fold: the caller's own aggregate and its commitment randomness */
+  ownAggregate: AggregateValue;
+  ownAggregateNonce: Uint8Array;
+  /** fold: the source's aggregate, proven against its commitment */
+  sourceAggregate: AggregateValue;
+  sourceAggregateNonce: Uint8Array;
+  /** fold: the principal's aggregate, proven against its commitment */
+  principalAggregate: AggregateValue;
+  principalAggregateNonce: Uint8Array;
+  /** fold: membership proof for the composition carrying the weights */
+  compositionPath: unknown;
+  compositionNonce: Uint8Array;
+  /** fold: floor(total * bps / 10000) and its remainder — Compact has no division */
+  attributionQuotient: bigint;
+  attributionRemainder: bigint;
 }
+
+export interface AggregateValue {
+  total: bigint;
+  periodStart: bigint;
+  periodEnd: bigint;
+  minTier: bigint;
+  eventCount: bigint;
+}
+
+export const EMPTY_AGGREGATE: AggregateValue = {
+  total: 0n,
+  periodStart: 0n,
+  periodEnd: 0n,
+  minTier: 3n,
+  eventCount: 0n,
+};
+
+/** Split a weighted share the way the circuit verifies it. */
+export const weightedShare = (total: bigint, bps: bigint) => ({
+  attributionQuotient: (total * bps) / 10000n,
+  attributionRemainder: (total * bps) % 10000n,
+});
+
+const EMPTY_PATH = { leaf: new Uint8Array(32), path: [] as unknown[] };
 
 const UNSIGNED = { announcement: { x: 0n, y: 0n }, response: 0n };
 
@@ -29,6 +68,16 @@ export const emptyPrivateState = (
   balance: 0n,
   nonce: new Uint8Array(32),
   signature: UNSIGNED,
+  ownAggregate: EMPTY_AGGREGATE,
+  ownAggregateNonce: new Uint8Array(32),
+  sourceAggregate: EMPTY_AGGREGATE,
+  sourceAggregateNonce: new Uint8Array(32),
+  principalAggregate: EMPTY_AGGREGATE,
+  principalAggregateNonce: new Uint8Array(32),
+  compositionPath: EMPTY_PATH,
+  compositionNonce: new Uint8Array(32),
+  attributionQuotient: 0n,
+  attributionRemainder: 0n,
   ...over,
 });
 
@@ -37,4 +86,23 @@ export const accountWitnesses = {
   positionBalance: ({ privateState }: any) => [privateState, privateState.balance],
   positionNonce: ({ privateState }: any) => [privateState, privateState.nonce],
   claimSignature: ({ privateState }: any) => [privateState, privateState.signature],
+  ownAggregate: ({ privateState }: any) => [privateState, privateState.ownAggregate],
+  ownAggregateNonce: ({ privateState }: any) => [privateState, privateState.ownAggregateNonce],
+  sourceAggregate: ({ privateState }: any) => [privateState, privateState.sourceAggregate],
+  sourceAggregateNonce: ({ privateState }: any) => [
+    privateState,
+    privateState.sourceAggregateNonce,
+  ],
+  principalAggregate: ({ privateState }: any) => [privateState, privateState.principalAggregate],
+  principalAggregateNonce: ({ privateState }: any) => [
+    privateState,
+    privateState.principalAggregateNonce,
+  ],
+  compositionPath: ({ privateState }: any) => [privateState, privateState.compositionPath],
+  compositionNonce: ({ privateState }: any) => [privateState, privateState.compositionNonce],
+  attributionQuotient: ({ privateState }: any) => [privateState, privateState.attributionQuotient],
+  attributionRemainder: ({ privateState }: any) => [
+    privateState,
+    privateState.attributionRemainder,
+  ],
 };

@@ -11,11 +11,13 @@ import "../lib/message" prefix message_;
 
 witness secretKey(): Bytes<32>;
 
+include "../parts/aggregate";
 include "../parts/issuers";
 include "../parts/passport";
 include "../parts/income";
 include "../parts/vault";
 include "../parts/composition";
+include "../parts/entitlement";
 
 constructor() {
   admin = disclose(identity_deriveIdentity(secretKey()));

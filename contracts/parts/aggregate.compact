@@ -1,0 +1,60 @@
+// PART — included into a contract, not compiled on its own.
+//
+// Committed running totals. Aggregation is hierarchical: a composition folds a
+// source's ALREADY-COMMITTED aggregate into the principal's in one bounded
+// step, rather than walking the subtree. That is what keeps a disclosure proof's
+// cost independent of graph size — someone with forty income sources proves as
+// cheaply as someone with two — and it is the only shape expressible in a
+// language with no recursion and no unbounded loops.
+
+export struct Aggregate {
+  total: Uint<128>;
+  periodStart: Uint<64>;
+  periodEnd: Uint<64>;
+  // The WEAKEST contributing tier. An aggregate is only as trustworthy as its
+  // worst input, so this is a maximum, not a minimum.
+  minTier: Uint<8>;
+  eventCount: Uint<64>;
+}
+
+// accountId -> commitment over its Aggregate. Never the totals themselves.
+export ledger aggregates: Map<Bytes<32>, Bytes<32>>;
+
+/**
+ * `nonce` is the commitment's randomness and is not optional: without it, any
+ * observer could confirm an account's total by guessing it and recomputing.
+ */
+export pure circuit commitAggregate(
+  accountId: Bytes<32>, a: Aggregate, nonce: Bytes<32>
+): Bytes<32> {
+  return persistentCommit<Vector<7, Bytes<32>>>(
+    [pad(32, "nokto:aggregate:commit:v1"),
+     accountId,
+     a.total as Field as Bytes<32>,
+     a.periodStart as Field as Bytes<32>,
+     a.periodEnd as Field as Bytes<32>,
+     a.minTier as Field as Bytes<32>,
+     a.eventCount as Field as Bytes<32>],
+    nonce);
+}
+
+/**
+ * Tier monotonicity. An empty aggregate has no tier of its own, so it takes the
+ * incoming one; otherwise the result is the weaker (numerically higher) of the
+ * two. Strength can only ever fall as things are combined.
+ */
+export pure circuit weakerTier(
+  current: Uint<8>, currentEventCount: Uint<64>, incoming: Uint<8>
+): Uint<8> {
+  return currentEventCount == 0
+    ? incoming
+    : (current > incoming ? current : incoming);
+}
+
+/** The aggregate an account starts from: empty, and claiming nothing. */
+export pure circuit emptyAggregate(periodStart: Uint<64>, periodEnd: Uint<64>): Aggregate {
+  return Aggregate {
+    total: 0, periodStart: periodStart, periodEnd: periodEnd,
+    minTier: 3, eventCount: 0
+  };
+}

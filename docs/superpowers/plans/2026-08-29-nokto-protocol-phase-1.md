@@ -21,6 +21,7 @@
 - **Verify by execution, never by recall.** Training data on Compact and the Midnight SDK is unreliable. Compile *and run*.
 - **Pin every `@midnight-ntwrk/*` version.** Task 1 pinned them: compact CLI 0.5.2, compiler 0.34.0, language 0.26.0, `compact-runtime` 0.19.0, `midnight-js` 4.1.1, `ledger` 4.0.0, `zswap` 4.0.0, `onchain-runtime` 0.3.0, pnpm 11.3.0, Node 25.9.0. Re-run Task 1 after any bump.
 - **`pragma language_version >= 0.26;`** in every contract.
+- **Compact has no division operator.** `a / b` is a parse error. Witness the quotient and remainder and verify by multiplication, bounding the remainder explicitly — the integer type does not bound it tightly enough.
 - **Compact has no mutable locals.** `const` is the only binding form; assignment is legal only to ledger ADT fields. Nothing accumulates in a loop — it is an unrolled chain, generated if long. `fold` is a reserved keyword and cannot name a circuit.
 - **`degradeToTransient` is banned from any signed or committed value.** It silently discards the least-significant byte of a `Bytes<32>`, which would let two identities differing only in their last byte sign the same message. Carry a `Bytes<32>` as two exact 128-bit field elements (`bytes32ToFields`, Task 3), or cast via `X as Bytes<32>`. This one is invisible at compile time and at run time — every signature still verifies.
 - **In-circuit signature verification is `jubjubSchnorrVerify<n>(msg, sig, vk)` from the standard library.** No polyfill. Its message is `Vector<n, Field>`, never bytes. There is no in-circuit key derivation, so issuer verifying keys are derived off-chain and registered as `JubjubPoint`.
@@ -1252,14 +1253,27 @@ git commit -m "feat(contracts): add composition graph with acyclicity and conser
 Build the single-source circuit below first — it is the correctness baseline and every test here targets it. Then decide whether Phase 1 also ships `foldAggregateBatch` at `MAX_FANIN = 16`. If it does, the unrolled chain is generated (see `spikes/verify/gen-fold.py` for the throwaway ancestor of that build step) and a test must assert the generated fan-in equals `PROTOCOL.MAX_FANIN`, because the constant documents the contract rather than driving it.
 
 **Files:**
-- Create: `contracts/entitlement/entitlement.compact`
+- Create: `contracts/parts/aggregate.compact`, `contracts/parts/entitlement.compact`
+- Modify: `contracts/parts/income.compact` — accrue verified income into the aggregate
 - Test: `contracts/test/entitlement.test.ts`
 
 **Interfaces:**
 - Consumes: `AccountAggregate` (Task 2), compositions (Task 8).
-- Produces: circuit `foldAggregate(...)`; ledger `aggregates`, `foldNullifiers`.
+- Produces: struct `Aggregate`, pure `commitAggregate(...)`, `weakerTier(...)`, circuit `foldAggregate(...)`; ledger `aggregates`, `foldNullifiers`.
 
-- [ ] **Step 1: Write the failing test**
+**Compact has NO DIVISION OPERATOR.** `a / b` is a parse error, so a weighted share cannot be computed in-circuit. Witness the quotient and remainder and verify by multiplication:
+
+> `q * 10000 + r == total * attributionBps`, with `r < 10000`
+
+That pins `q` to exactly `floor(total * bps / 10000)`. Do the check in `Field` arithmetic — `total * bps` can exceed 128 bits. **The `r < 10000` bound is load-bearing and `Uint<16>` does not supply it:** with `total = 1000` and `bps = 7000`, `q = 699, r = 10000` still satisfies the equation and understates the share. Test that exact case.
+
+**Verify BOTH aggregates, not just the source's.** An earlier draft checked the source's committed aggregate and took the principal's on trust — which lets a principal restate its own starting total freely. That is the same forgery one level up, and the more useful one, since the principal is the party seeking credit.
+
+**Verify the composition, not just that an edge exists.** The weights must be proven against the committed composition via a membership path, or a principal can apply an attribution the source never agreed to. Test with a *genuine* path and forged parameters — mere membership is not the check that matters.
+
+**Income accrues into the aggregate, and that is what makes tiers mean anything.** If an aggregate could be self-declared, any holder could assert any total at any tier and the tier system would be decorative. `recordIncome` verifies the caller's current aggregate against its commitment and accrues into it, so a tier-1 total is reachable only through issuer-signed income.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/entitlement.test.ts
@@ -1308,12 +1322,12 @@ describe('aggregate folding', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/entitlement.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the fold**
+- [x] **Step 3: Implement the fold**
 
 One bounded step. No traversal, no recursion.
 
@@ -1349,7 +1363,7 @@ export circuit foldAggregate(
 }
 ```
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/entitlement/entitlement.compact contracts/managed/entitlement
@@ -1358,7 +1372,7 @@ pnpm vitest run contracts/test/entitlement.test.ts
 
 Expected: PASS, 3 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add contracts/entitlement/ contracts/test/entitlement.test.ts

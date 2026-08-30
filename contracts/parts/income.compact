@@ -6,6 +6,12 @@
 
 witness claimSignature(): JubjubSchnorrSignature;
 
+// The caller's current aggregate and its commitment randomness. Verified
+// against the committed value below, so a prover cannot invent a starting
+// total.
+witness ownAggregate(): Aggregate;
+witness ownAggregateNonce(): Bytes<32>;
+
 // insertHash pairs with merkleTreePathRootNoLeafHash and pathForLeaf. The leaf
 // is already a commitment, so it must NOT be hashed again. Crossing the pairing
 // fails silently — checkRoot returns false rather than raising.
@@ -86,4 +92,31 @@ export circuit recordIncome(
   // 7. Commit the event.
   incomeLog.insertHash(disclose(
     incomeCommitment(recipientId, amount, occurredAt, tier, claimNonce)));
+
+  // 8. Accrue into the caller's running aggregate.
+  //
+  //    This is what makes a tier meaningful. An aggregate reached only by
+  //    recording issuer-signed income cannot claim a strength no issuer
+  //    granted — whereas a self-declared aggregate could assert any total at
+  //    any tier and the whole tier system would be decorative.
+  const prior = ownAggregate();
+  if (aggregates.member(disclose(recipientId))) {
+    assert(disclose(aggregates.lookup(disclose(recipientId))
+             == commitAggregate(recipientId, prior, ownAggregateNonce())),
+      "aggregate mismatch");
+  } else {
+    assert(disclose(prior.total == 0 && prior.eventCount == 0),
+      "first accrual must start from an empty aggregate");
+  }
+
+  aggregates.insert(disclose(recipientId), disclose(commitAggregate(
+    recipientId,
+    Aggregate {
+      total: (prior.total + amount) as Uint<128>,
+      periodStart: prior.eventCount == 0 ? occurredAt : prior.periodStart,
+      periodEnd: occurredAt > prior.periodEnd ? occurredAt : prior.periodEnd,
+      minTier: weakerTier(prior.minTier, prior.eventCount, tier),
+      eventCount: (prior.eventCount + 1) as Uint<64>
+    },
+    claimNonce)));
 }

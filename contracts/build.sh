@@ -31,3 +31,4 @@ echo "test harnesses:"
 compile test/harness/identity-harness.compact identity-harness
 compile test/harness/subject-harness.compact subject-harness
 compile test/harness/message-harness.compact message-harness
+compile test/harness/aggregate-harness.compact aggregate-harness

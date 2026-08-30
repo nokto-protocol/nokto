@@ -1,0 +1,136 @@
+// PART — included into a contract, not compiled on its own.
+//
+// The bounded fold: one source's committed aggregate folded into a principal's,
+// weighted by the attribution on the edge between them.
+//
+// Constraints from Task 1 that shape this file:
+//   * Compact has no mutable locals, so nothing accumulates in a loop. This
+//     circuit folds ONE source per call; a batched variant would be an unrolled
+//     chain generated at a fixed fan-in.
+//   * `fold` is a reserved keyword and cannot name a circuit.
+//   * MAX_FANIN is 16, measured: the proving key stops growing between fan-in 8
+//     and 16 because PLONK pads to a power-of-two domain, so a 16-way batch
+//     costs what an 8-way does. Batching is therefore the obvious next step —
+//     one proof per source is roughly sixteen times more expensive than needed.
+
+witness sourceAggregate(): Aggregate;
+witness sourceAggregateNonce(): Bytes<32>;
+witness principalAggregate(): Aggregate;
+witness principalAggregateNonce(): Bytes<32>;
+witness compositionPath(): MerkleTreePath<16, Bytes<32>>;
+witness compositionNonce(): Bytes<32>;
+
+// Compact has NO DIVISION OPERATOR — `a / b` is a parse error. The weighted
+// share is therefore supplied as a quotient and remainder and verified by
+// multiplication, which is the standard construction and costs one constraint
+// rather than a division circuit.
+witness attributionQuotient(): Uint<128>;
+witness attributionRemainder(): Uint<16>;
+
+export ledger foldNullifiers: Set<Bytes<32>>;
+
+/** Distinct domain from every commitment, or the two become linkable. */
+export pure circuit foldNullifier(
+  sourceId: Bytes<32>, principalId: Bytes<32>,
+  periodStart: Uint<64>, periodEnd: Uint<64>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "nokto:fold:nul:v1"),
+    sourceId, principalId,
+    periodStart as Field as Bytes<32>,
+    periodEnd as Field as Bytes<32>]);
+}
+
+/**
+ * Fold a source's aggregate into the caller's, in one bounded step.
+ *
+ * The caller is the PRINCIPAL — they are accumulating, and the source already
+ * consented when it created the composition.
+ *
+ * Four things are checked, and dropping any one of them breaks the model:
+ *
+ *   1. The edge exists AND the weights are the ones actually committed. The
+ *      composition preimage is proven against the tree, so a principal cannot
+ *      invent an attribution or apply a weight the source never agreed to.
+ *      Without this the composition graph would be decorative.
+ *   2. The source's aggregate matches its commitment, so a total cannot be
+ *      invented.
+ *   3. The PRINCIPAL's aggregate matches its commitment too. Verifying only the
+ *      source would let a principal restate its own starting total freely,
+ *      which is the same forgery one level up.
+ *   4. The fold is one-shot per (source, principal, period), so the same income
+ *      cannot be counted twice.
+ */
+export circuit foldAggregate(
+  sourceId: Bytes<32>,
+  attributionBps: Uint<16>,
+  entitlementBps: Uint<16>,
+  periodStart: Uint<64>,
+  periodEnd: Uint<64>,
+  newNonce: Bytes<32>
+): [] {
+  const principalId = identity_deriveIdentity(secretKey());
+  assert(disclose(sourceId != principalId), "cannot fold an account into itself");
+
+  // 1. The edge, and the weights it actually carries.
+  assert(edges.member(disclose(edgeId(disclose(sourceId), disclose(principalId)))),
+    "no composition from this source");
+  const path = compositionPath();
+  assert(compositions.checkRoot(
+    disclose(merkleTreePathRoot<16, Bytes<32>>(path))), "unknown composition");
+  assert(disclose(path.leaf == commitComposition(
+    sourceId, principalId, attributionBps, entitlementBps, compositionNonce())),
+    "weights do not match the composition");
+
+  // 2. The source's committed aggregate.
+  const src = sourceAggregate();
+  assert(aggregates.member(disclose(sourceId)), "source has no aggregate");
+  assert(disclose(aggregates.lookup(disclose(sourceId))
+           == commitAggregate(sourceId, src, sourceAggregateNonce())),
+    "source aggregate mismatch");
+
+  // 3. The principal's own committed aggregate.
+  const dst = principalAggregate();
+  if (aggregates.member(disclose(principalId))) {
+    assert(disclose(aggregates.lookup(disclose(principalId))
+             == commitAggregate(principalId, dst, principalAggregateNonce())),
+      "principal aggregate mismatch");
+  } else {
+    assert(disclose(dst.total == 0 && dst.eventCount == 0),
+      "first fold must start from an empty aggregate");
+  }
+
+  // 4. One-shot per source, principal, and period.
+  const nul = foldNullifier(disclose(sourceId), disclose(principalId),
+                            disclose(periodStart), disclose(periodEnd));
+  assert(!foldNullifiers.member(disclose(nul)), "already folded");
+  foldNullifiers.insert(disclose(nul));
+
+  // Attribution decides how much of the source's income counts toward the
+  // principal. Compact has no division, so the quotient arrives by witness and
+  // is verified:
+  //
+  //     q * 10000 + r == total * attributionBps,  0 <= r < 10000
+  //
+  // which pins q to exactly floor(total * bps / 10000). Checked in Field
+  // arithmetic because total * bps can exceed 128 bits. Truncation rounds in
+  // the principal's disfavour, the safe direction for a credit decision.
+  const weighted = attributionQuotient();
+  const remainder = attributionRemainder();
+  assert(disclose(remainder) < 10000, "remainder out of range");
+  assert(disclose(
+    (weighted as Field) * 10000 + (remainder as Field)
+      == (src.total as Field) * (attributionBps as Field)),
+    "attribution share incorrectly computed");
+
+  aggregates.insert(disclose(principalId), disclose(commitAggregate(
+    principalId,
+    Aggregate {
+      total: (dst.total + weighted) as Uint<128>,
+      periodStart: periodStart,
+      periodEnd: periodEnd,
+      minTier: weakerTier(dst.minTier, dst.eventCount, src.minTier),
+      eventCount: (dst.eventCount + src.eventCount) as Uint<64>
+    },
+    newNonce)));
+}
