@@ -1633,7 +1633,11 @@ The acceptance test for everything above. It must run twice: once with a `person
 | Level | Proves | Status |
 |---|---|---|
 | **Simulator slice** | The protocol composes: issuer → receive → compose → fold → grant → disclose → verify, and the privacy properties hold at the state level | **Done** — `contracts/test/e2e/vertical-slice.test.ts`, 11 tests |
-| **Devnet slice** | PLONK proof generation and transaction submission work against a real node | **Not done** — needs `midnight-node`, `indexer-standalone`, and `proof-server` images |
+| **Devnet slice** | PLONK proof generation and transaction submission work against a real node | **Blocked upstream** — see `docs/verification/2026-08-30-devnet-blocker.md` |
+
+**The devnet level is blocked by a version split, not by work remaining here.** The released client stack (`midnight-js` 4.1.1 → `compact-js` 2.5.1) requires `compact-runtime` **0.16.0**; the current toolchain emits **0.19.0**; and the older compiler that would emit 0.16.0 has **no in-circuit Schnorr**, which is the trust anchor of the design. The 5.0.0 beta line matches our runtime but is a different stack (ledger-v9 vs v8) with undeclared dependencies. Do not attempt to route around this — re-check with `npm view @midnight-ntwrk/compact-js dependencies.@midnight-ntwrk/compact-runtime` and proceed when it prints `0.19.0`.
+
+What the devnet run DID establish: the network is healthy, the wallet path works, and two real transactions were submitted and confirmed. A full `--zk` build of the composed contract produces prover and verifier keys for all thirteen circuits in 1m54s.
 
 The simulator slice is the acceptance test for the protocol's *logic* and is where the "leaks nothing" assertions belong, because it can inspect ledger state directly. It does **not** exercise proving or submission, so a claim that Phase 1b "runs end to end" is only half-earned until the devnet level runs. Say which level a result came from whenever reporting one.
 

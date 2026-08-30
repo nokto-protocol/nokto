@@ -35,9 +35,12 @@ pnpm install
 pnpm -r test
 ```
 
-**Not yet done:** the devnet level of the vertical slice. Nothing here has been exercised
-against a real node, so proof generation and transaction submission are unproven. Say which
-level a result came from whenever reporting one.
+**Not yet done:** the devnet level of the vertical slice, and it is **blocked upstream** —
+the released client stack wants `compact-runtime` 0.16.0 while our contract is compiled
+against 0.19.0, and the older compiler that emits 0.16.0 has no in-circuit Schnorr. See
+[the analysis](docs/verification/2026-08-30-devnet-blocker.md) before spending time on it.
+Proof generation and transaction submission are therefore unproven; say which level a result
+came from whenever reporting one.
 
 ## The Rule That Governs This Repository
 

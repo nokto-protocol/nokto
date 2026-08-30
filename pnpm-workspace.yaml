@@ -3,8 +3,14 @@
 packages:
   - 'packages/*'
   - 'contracts'
+  - 'e2e'
 
 # pnpm 11 approves build scripts here. The older `onlyBuiltDependencies` list is
 # ignored, and an unapproved build script makes `pnpm exec` itself fail.
 allowBuilds:
+  classic-level: true
+  cpu-features: true
   esbuild: true
+  msgpackr-extract: true
+  protobufjs: true
+  ssh2: true

@@ -1,0 +1,52 @@
+import { Buffer } from 'node:buffer';
+import { deployContract } from '@midnight-ntwrk/midnight-js-contracts';
+import * as CompiledContract from '@midnight-ntwrk/compact-js/effect/CompiledContract';
+// @ts-expect-error — generated output, no ambient types outside the contracts package
+import { Contract } from '../../contracts/managed/account-zk/contract/index.js';
+import { MidnightBech32m } from '@midnight-ntwrk/wallet-sdk-address-format';
+import { NETWORK_ID, buildConfiguration, buildKeysFromSeed, initWallet } from './wallet.js';
+import { buildProviders } from './providers.js';
+import { accountWitnesses, emptyPrivateState, sk } from './witnesses.js';
+
+const ZK_CONFIG = new URL('../../contracts/managed/account-zk', import.meta.url).pathname;
+const ADMIN = sk(90);
+
+async function main() {
+  const seedHex = process.env.DEPLOYER_SEED;
+  if (!seedHex) throw new Error('set DEPLOYER_SEED (see: pnpm --filter @nokto-network/e2e setup)');
+
+  const keys = buildKeysFromSeed(Uint8Array.from(Buffer.from(seedHex, 'hex')));
+  const wallet = await initWallet(buildConfiguration(300_000_000_000_000n), keys);
+  const synced = await wallet.waitForSyncedState();
+  console.log('wallet synced');
+
+  const accountId = MidnightBech32m.encode(NETWORK_ID, synced.unshielded.address).asString();
+  const providers = buildProviders(wallet, keys, ZK_CONFIG, '.nokto-e2e-state', accountId);
+
+  // midnight-js takes a CompiledContract binding, not a raw contract instance:
+  // the witnesses and the compiled assets are supplied as context.
+  const compiledContract = CompiledContract.make('nokto-account', Contract).pipe(
+    CompiledContract.withWitnesses(accountWitnesses as never),
+    CompiledContract.withCompiledFileAssets(ZK_CONFIG),
+  );
+
+  console.log('deploying account contract (this proves AND submits)...');
+  const started = Date.now();
+  const deployed = await deployContract(providers as never, {
+    compiledContract,
+    privateStateId: 'nokto-account',
+    initialPrivateState: emptyPrivateState(ADMIN),
+  } as never);
+
+  const address = (deployed as any).deployTxData.public.contractAddress;
+  console.log(`deployed in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  console.log(`CONTRACT_ADDRESS=${address}`);
+
+  await wallet.stop();
+  process.exit(0);
+}
+
+main().catch((e) => {
+  console.error('fatal:', e);
+  process.exit(1);
+});
