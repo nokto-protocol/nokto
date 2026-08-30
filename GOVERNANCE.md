@@ -7,10 +7,11 @@ builds a commercial product on it — on the same terms as anyone else.**
 
 Nokto Platform is the steward. It holds commit rights, reviews and merges pull
 requests, decides proposals, and is accountable for releases. It also builds a
-commercial product on this protocol, and that product consumes the published
-`@nokto-network/*` packages from the public npm registry at pinned versions, exactly
-as any integrator does. [SCOPE.md](docs/governance/SCOPE.md) explains why that
-constraint is the one that matters.
+commercial product on this protocol, and that product resolves `@nokto-network/*`
+from the public npm registry at pinned versions, exactly as any integrator does —
+a commitment while nothing is published, and verifiable by anyone once it is.
+[SCOPE.md](docs/governance/SCOPE.md) explains why that constraint is the one that
+matters.
 
 This is steward-maintained software. It is not consensus governance: there is no
 vote, no council, and no neutral foundation. Saying so plainly is more useful than

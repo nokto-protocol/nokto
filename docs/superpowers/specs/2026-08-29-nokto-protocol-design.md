@@ -289,7 +289,7 @@ Part of the protocol, because verification requires it or an integrator requires
 
 Built above the protocol, because it is operational, commercial, or regulatory rather than a mechanism the chain enforces: issuer signing keys and the service that issues with them; the diligence by which an issuer is admitted to a tier; KYC/KYB; custody operations and key management; payment rails and reconciliation; the money ledger; underwriting models; operator consoles; jurisdiction and licensing adapters. Anyone may build these; the protocol requires no particular one of them. See [SCOPE.md](../../governance/SCOPE.md).
 
-The test, unchanged from this repository's founding rule: **anyone verifies; only Nokto issues.** The day a verifier needs private code to check a Nokto proof, the trust model has broken.
+The test, unchanged from this repository's founding rule: **anyone verifies; only a registered issuer issues.** The day a verifier needs private code to check a Nokto proof, the trust model has broken.
 
 ---
 

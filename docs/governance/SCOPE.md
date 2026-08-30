@@ -16,11 +16,15 @@ verify a claim, or when a third-party integrator or plugin author needs it to bu
 ## The guarantee behind the last sentence
 
 Nokto Platform maintains this protocol and builds a commercial product on it. That
-product installs `@nokto-network/schema`, `@nokto-network/sdk`, and
+product resolves `@nokto-network/schema`, `@nokto-network/sdk`, and
 `@nokto-network/plugin-kit` **from the public npm registry at pinned versions** —
-the same packages, the same versions, resolved the same way you would resolve them.
-Never by relative path, git dependency, or submodule. CI rejects `link:` and `file:`
-resolution of `@nokto-network/*`.
+the same packages, the same versions, resolved the same way you would resolve
+them. Never by relative path, git dependency, or submodule.
+
+These packages are not published yet, so today this is a commitment rather than
+something you can check. It is enforced on the maintainer's side by CI that
+rejects local-path resolution, and it becomes checkable by anyone the moment the
+first version publishes.
 
 That is a rule about the maintainer, not about you, and it is the only thing that
 makes the scope statement checkable rather than merely stated. If the maintainer's

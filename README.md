@@ -34,8 +34,9 @@ not learn how many accounts contributed, which they were, or what any of them pa
 
 Nokto is an open protocol, Apache-2.0. This repository is the protocol: the contracts, the
 circuits, and the packages anyone can build against. Nokto Platform maintains it, and builds
-a commercial product on it — on the same terms as anyone else, installing these same
-published packages from the registry exactly as you would.
+a commercial product on it — on the same terms as anyone else. When these packages publish,
+its product will install them from the registry exactly as you would, and will never reach
+past them by path or private hook.
 
 ## The five operations
 
@@ -188,8 +189,8 @@ Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and 
 pull request looks like — most contributions are ordinary pull requests.
 
 Changes to the consensus surface — the signed message layout, the predicate registry, tier
-semantics, the invariants, the ledger layout, the conformance vectors — go through a written
-proposal first: [NIP-0000](docs/governance/nip/0000-process.md).
+and binding-scheme semantics, the invariants, the ledger layout, the conformance vectors — go
+through a written proposal first: [NIP-0000](docs/governance/nip/0000-process.md).
 
 [GOVERNANCE.md](GOVERNANCE.md) says who maintains this and how decisions are made.
 [SCOPE.md](docs/governance/SCOPE.md) says what is part of the protocol and what is built

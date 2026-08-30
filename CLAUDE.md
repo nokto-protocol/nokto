@@ -56,9 +56,9 @@ came from whenever reporting one.
 This repository is the protocol: the on-chain mechanism and the interfaces to it.
 Compliance orchestration, payment rails, underwriting, and operator consoles are not part
 of it — they are built above it, by whoever needs them. The maintainer's own product
-installs the published `@nokto-network/*` packages from the registry at pinned versions,
-exactly as any integrator does, which is what makes that claim checkable rather than
-merely stated. See [SCOPE.md](docs/governance/SCOPE.md).
+resolves `@nokto-network/*` from the registry at pinned versions, exactly as any
+integrator does — a commitment today, since nothing is published yet, and checkable
+by anyone from the first published version. See [SCOPE.md](docs/governance/SCOPE.md).
 
 > **Everything committed here is public, permanently.**
 
