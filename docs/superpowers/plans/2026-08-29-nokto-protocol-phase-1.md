@@ -1898,7 +1898,17 @@ places them in the public repository.
 - Consumes: `@nokto-network/schema`, `verifyDisclosure` from `@nokto-network/sdk/verify`.
 - Produces: `defineVerifier`, `defineIssuerAdapter`, `VerifierPlugin`, `IssuerAdapter`.
 
-- [ ] **Step 1: Write the failing test**
+**The verifier issues the challenge, and the expectation comes from the request — never from the proof.** Reading any expected value back out of the proof would let the proof decide what it was supposed to say. `request(challenge)` returns a `PendingRequest`; `evaluate` compares against that and nothing else.
+
+**`grantRequest()` publishes the exact predicate a holder must grant.** Selective disclosure is only real if the holder can see the whole question before permitting it — threshold, tier, period, and which verifier is asking.
+
+**The issuer adapter never takes a signing key.** It builds and validates; `sign` takes an injected signer. A kit that accepted the key would be asking every integrator to hand it over.
+
+**The adapter stamps its registered tier, and that is not a claim it gets to make.** The contract compares it against the registry and rejects a mismatch, so an adapter overstating its tier gains nothing — its claims simply stop being accepted.
+
+**`claimNonce` is required, not generated.** Silently generating randomness makes claims irreproducible for the issuer's own reconciliation, and the contract spends a nonce once, so a duplicate is unusable. The caller must own this value.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // packages/plugin-kit/test/plugin-kit.test.ts
@@ -1944,12 +1954,12 @@ describe('plugin kit', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm --filter @nokto-network/plugin-kit test`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Implement the verifier surface**
+- [x] **Step 3: Implement the verifier surface**
 
 ```typescript
 // packages/plugin-kit/src/verifier.ts
@@ -1987,7 +1997,7 @@ export function defineVerifier<T>(cfg: {
 }
 ```
 
-- [ ] **Step 4: Implement the issuer surface**
+- [x] **Step 4: Implement the issuer surface**
 
 ```typescript
 // packages/plugin-kit/src/issuer.ts
@@ -2026,12 +2036,12 @@ Note the adapter *builds* the message but never signs it — signing requires
 the issuer's key, which lives in the platform. Anyone verifies; only the key
 holder issues.
 
-- [ ] **Step 5: Run the tests and confirm they pass**
+- [x] **Step 5: Run the tests and confirm they pass**
 
 Run: `pnpm --filter @nokto-network/plugin-kit test`
 Expected: PASS, 3 tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/plugin-kit/
