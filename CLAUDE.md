@@ -48,7 +48,17 @@ against 0.19.0, and the older compiler that emits 0.16.0 has no in-circuit Schno
 Proof generation and transaction submission are therefore unproven; say which level a result
 came from whenever reporting one.
 
-## The Rule That Governs This Repository
+## The Rules That Govern This Repository
+
+> **Nokto is an open protocol for receiving accounts. Nokto Platform maintains it, and
+> builds a commercial product on it — on the same terms as anyone else.**
+
+This repository is the protocol: the on-chain mechanism and the interfaces to it.
+Compliance orchestration, payment rails, underwriting, and operator consoles are not part
+of it — they are built above it, by whoever needs them. The maintainer's own product
+installs the published `@nokto-network/*` packages from the registry at pinned versions,
+exactly as any integrator does, which is what makes that claim checkable rather than
+merely stated. See [SCOPE.md](docs/governance/SCOPE.md).
 
 > **Everything committed here is public, permanently.**
 
@@ -59,8 +69,10 @@ messages and issue templates as much as to code.
 executed contracts, DPAs, or term sheets · KYC records · real payment data · real fixtures or
 customer data of any kind. Test data is **generated**, never sanitised from something real.
 
-For what is part of the protocol and what is built above it, see
-[SCOPE.md](docs/governance/SCOPE.md).
+Who maintains this and how decisions are made: [GOVERNANCE.md](GOVERNANCE.md). How to
+contribute: [CONTRIBUTING.md](CONTRIBUTING.md). Changes to the consensus surface:
+[NIP-0000](docs/governance/nip/0000-process.md). Vulnerabilities:
+[SECURITY.md](SECURITY.md), never an issue.
 
 ## Vocabulary
 
