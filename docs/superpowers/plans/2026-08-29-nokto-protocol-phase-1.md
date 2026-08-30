@@ -1113,13 +1113,23 @@ git commit -m "feat(contracts): add vault deposit and caller-bound withdrawal"
 ### Task 8: `composition` — the graph, with acyclicity and conservation
 
 **Files:**
-- Create: `contracts/composition/composition.compact`, `contracts/composition/witnesses.ts`
+- Create: `contracts/parts/composition.compact` (included by `account.compact`)
 - Test: `contracts/test/composition.test.ts`
 
 **Interfaces:**
-- Produces: circuits `createComposition(...)`, `revokeComposition(...)`; ledger `compositions`, `revokedCompositions`, `outgoingBps`, `ancestorDepth`.
+- Produces: circuit `createComposition(principalId, attributionBps, entitlementBps, nonce)`, pure `edgeId(...)`, `commitComposition(...)`; ledger `edges`, `compositions`, `outgoingBps`, `outgoingCount`, `ancestorDepth`.
 
-- [ ] **Step 1: Write the failing test — the invariants are the point**
+**The source authorizes, and the circuit derives `sourceId` from the caller.** It is the source's income being attributed, so consent must come from the party giving something up. An earlier draft of this task took `sourceId` as a parameter — with that signature anyone could attribute a stranger's income to themselves and borrow against it. `sourceId` is never a parameter.
+
+**The acyclicity rule, stated once and correctly.** An earlier draft of this plan contradicted itself: the prose required `depth(principal) > depth(source)` while the code asserted `prinDepth <= srcDepth`, which is the cycle-forming condition rather than its negation. The rule is:
+
+> Every edge must satisfy `depth(source) < depth(principal)`, where depth is the longest chain of accounts feeding into an account. A cycle would require some account to be strictly deeper than itself, so maintaining that one inequality is enough — no walk, no recursion, `O(1)`.
+
+A principal's depth may be **raised** to accommodate a new source, but only while `outgoingCount(principal) == 0`. Once the principal has outgoing edges, raising its depth could break `depth(principal) < depth(itsPrincipal)` for edges this circuit cannot see, so its depth must already be sufficient. This rejects some legal graphs — **conservative, never unsound** — and the fix is to create edges nearer the leaves first. Test the diamond case to confirm converging paths are still allowed.
+
+**Attribution and entitlement are independent and both are needed.** Attribution is how much of the source's income *counts toward* the principal; entitlement is how much of its value the principal is *owed*. A parent may see all of a subsidiary's revenue while owning 60% of it. Only entitlement is conserved across a source's edges.
+
+- [x] **Step 1: Write the failing test — the invariants are the point**
 
 ```typescript
 // contracts/test/composition.test.ts
@@ -1175,12 +1185,12 @@ describe('composition invariants', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/composition.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the contract**
+- [x] **Step 3: Implement the contract**
 
 Acyclicity without graph traversal: maintain `ancestorDepth: Map<Bytes<32>, Uint<8>>`, the longest path from any root to each account. An edge `source -> principal` is legal only if `depth(principal) > depth(source)`. A cycle would require an account to be strictly deeper than itself, which is impossible — so the check is `O(1)` and needs no walk. This is what makes the invariant expressible in a bounded language at all.
 
@@ -1211,7 +1221,7 @@ export circuit createComposition(
 }
 ```
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/composition/composition.compact contracts/managed/composition
@@ -1220,7 +1230,7 @@ pnpm vitest run contracts/test/composition.test.ts
 
 Expected: PASS, 5 tests. The two cycle tests are the ones that matter most — a cycle admitted here poisons every downstream credit decision permanently.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add contracts/composition/ contracts/test/composition.test.ts

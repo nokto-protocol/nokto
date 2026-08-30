@@ -1,0 +1,114 @@
+// PART — included into a contract, not compiled on its own. The includer
+// supplies the pragma, the imports, and the `secretKey` witness.
+//
+// The composition graph: a directed, weighted, acyclic graph in which income
+// earned by a source counts toward a principal. An agent composing into its
+// owner, a job composing into a person, and a company composing into its
+// partners by equity are all this one edge type. Corporate capital structure is
+// not a subsystem here; it is a weight on an edge.
+
+// hash(source, principal) — one edge per ordered pair.
+export ledger edges: Set<Bytes<32>>;
+export ledger compositions: HistoricMerkleTree<16, Bytes<32>>;
+
+// Entitlement already promised away by each source, in basis points.
+export ledger outgoingBps: Map<Bytes<32>, Uint<16>>;
+// How many edges leave each account. Governs whether its depth may still move.
+export ledger outgoingCount: Map<Bytes<32>, Uint<16>>;
+// Longest chain of accounts feeding into each account. This is what makes
+// acyclicity checkable without traversing anything.
+export ledger ancestorDepth: Map<Bytes<32>, Uint<8>>;
+
+export pure circuit edgeId(sourceId: Bytes<32>, principalId: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>(
+    [pad(32, "nokto:composition:edge:v1"), sourceId, principalId]);
+}
+
+export pure circuit commitComposition(
+  sourceId: Bytes<32>, principalId: Bytes<32>,
+  attributionBps: Uint<16>, entitlementBps: Uint<16>, nonce: Bytes<32>
+): Bytes<32> {
+  return persistentCommit<Vector<5, Bytes<32>>>(
+    [pad(32, "nokto:composition:commit:v1"),
+     sourceId, principalId,
+     attributionBps as Field as Bytes<32>,
+     entitlementBps as Field as Bytes<32>],
+    nonce);
+}
+
+circuit depthOf(accountId: Bytes<32>): Uint<8> {
+  return ancestorDepth.member(accountId) ? ancestorDepth.lookup(accountId) : 0;
+}
+
+circuit outgoingBpsOf(accountId: Bytes<32>): Uint<16> {
+  return outgoingBps.member(accountId) ? outgoingBps.lookup(accountId) : 0;
+}
+
+circuit outgoingCountOf(accountId: Bytes<32>): Uint<16> {
+  return outgoingCount.member(accountId) ? outgoingCount.lookup(accountId) : 0;
+}
+
+/**
+ * Link a source account's income to a principal.
+ *
+ * THE SOURCE AUTHORIZES, not the principal. It is the source's income being
+ * attributed, so consent has to come from the party giving something up. If the
+ * principal could create this edge, anyone could attribute a stranger's income
+ * to themselves and then borrow against it.
+ *
+ * ACYCLICITY WITHOUT TRAVERSAL. Every edge must satisfy
+ * `depth(source) < depth(principal)`, where depth is the longest chain feeding
+ * into an account. A cycle would require some account to be strictly deeper
+ * than itself, so maintaining that one inequality is enough — no walk, no
+ * recursion, and O(1) in a language that permits neither.
+ *
+ * A principal's depth may be RAISED to accommodate a new source, but only while
+ * nothing depends on it: once the principal has outgoing edges of its own,
+ * raising its depth could break `depth(principal) < depth(itsPrincipal)` for
+ * edges this circuit cannot see. In that case the existing depth must already
+ * be sufficient. This rejects some legal graphs — it is conservative, never
+ * unsound — and the fix is to create edges nearer the leaves first.
+ */
+export circuit createComposition(
+  principalId: Bytes<32>,
+  attributionBps: Uint<16>,
+  entitlementBps: Uint<16>,
+  nonce: Bytes<32>
+): [] {
+  const sourceId = identity_deriveIdentity(secretKey());
+  assert(disclose(sourceId != principalId), "cannot compose an account into itself");
+
+  const id = edgeId(disclose(sourceId), disclose(principalId));
+  assert(!edges.member(disclose(id)), "composition already exists");
+
+  assert(disclose(attributionBps) <= 10000, "attribution exceeds 100%");
+  assert(disclose(entitlementBps) <= 10000, "entitlement exceeds 100%");
+
+  // Conservation: a source cannot promise away more than it has.
+  const priorOut = outgoingBpsOf(disclose(sourceId));
+  assert((priorOut + disclose(entitlementBps)) as Uint<32> <= 10000,
+    "entitlement exceeds 100%");
+
+  const srcDepth = depthOf(disclose(sourceId));
+  const prinDepth = depthOf(disclose(principalId));
+  const required = (srcDepth + 1) as Uint<16>;
+  assert(required <= 4, "exceeds max depth");   // PROTOCOL.MAX_DEPTH
+
+  if (outgoingCountOf(disclose(principalId)) == 0) {
+    // Nothing depends on this principal's depth yet, so it may be raised.
+    const raised = prinDepth as Uint<16> > required ? prinDepth as Uint<16> : required;
+    assert(raised <= 4, "exceeds max depth");
+    ancestorDepth.insert(disclose(principalId), raised as Uint<8>);
+  } else {
+    // Its depth is load-bearing for edges this circuit cannot inspect.
+    assert(prinDepth > srcDepth, "would create a cycle");
+  }
+
+  edges.insert(disclose(id));
+  outgoingBps.insert(disclose(sourceId),
+    (priorOut + disclose(entitlementBps)) as Uint<16>);
+  outgoingCount.insert(disclose(sourceId),
+    (outgoingCountOf(disclose(sourceId)) + 1) as Uint<16>);
+  compositions.insert(disclose(commitComposition(
+    sourceId, principalId, attributionBps, entitlementBps, nonce)));
+}
