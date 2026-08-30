@@ -43,7 +43,7 @@ The spec's §4 was verified from documentation and source only — no compiler w
 - Consumes: nothing.
 - Produces: a verification report; confirmed values for `MAX_DEPTH`, `MAX_FANIN`, and the Merkle depths used by every later task.
 
-- [ ] **Step 1: Install the toolchain and record versions**
+- [x] **Step 1: Install the toolchain and record versions**
 
 ```bash
 # The compact CLI is not installed in this environment.
@@ -55,7 +55,7 @@ npm view @midnight-ntwrk/midnight-js version
 
 Record every version in `docs/verification/2026-08-29-assumptions.md`. These are the pins for the whole project.
 
-- [ ] **Step 2: Verify a contract can custody and conditionally release shielded value**
+- [x] **Step 2: Verify a contract can custody and conditionally release shielded value**
 
 Write `spikes/verify/contracts/vault.compact` with a `depositShielded` circuit calling `receiveShielded`, and a `withdrawShielded` circuit that asserts a derived-identity check before calling `sendShielded`. Compile it.
 
@@ -65,11 +65,11 @@ compact compile spikes/verify/contracts/vault.compact spikes/verify/managed/vaul
 
 Expected: compiles. Then run it and assert that withdrawal fails for a caller without the secret and succeeds for one with it.
 
-- [ ] **Step 3: Verify the delivery constraint**
+- [x] **Step 3: Verify the delivery constraint**
 
 Confirm by execution that value sent to a party other than the transaction caller does not reach them usefully. This is the constraint that forces the pull model. Record the exact observed behaviour — if it has changed since the docs were written, the vault design may be simplifiable.
 
-- [ ] **Step 4: Verify bounded aggregation and find the real limits**
+- [x] **Step 4: Verify bounded aggregation and find the real limits**
 
 Write a circuit with `for (const i of 0..N)` folding N committed aggregates. Compile at N = 2, 4, 8, 16, 32. Record compile time, and the proving time for each.
 
@@ -79,7 +79,7 @@ for n in 2 4 8 16 32; do echo "=== N=$n ==="; time compact compile spikes/verify
 
 Expected: compiles at small N; time grows with N. **Pick `MAX_FANIN` from this data, not from taste.** Record the chosen value and the measurement that justifies it.
 
-- [ ] **Step 5: Verify in-circuit Schnorr signature verification**
+- [x] **Step 5: Verify in-circuit Schnorr signature verification**
 
 Confirm whether `jubjubSchnorrVerify` exists in the installed standard library:
 
@@ -89,15 +89,15 @@ compact compile spikes/verify/contracts/sig_stdlib.compact spikes/verify/managed
 
 If it compiles, use it and delete the polyfill task below. If not, port the `schnorr.compact` module from Midnight's ZK Loan tutorial and verify a signature produced off-chain by `@midnight-ntwrk/compact-runtime`'s signing helper round-trips successfully.
 
-- [ ] **Step 6: Verify Merkle tree behaviour at depth**
+- [x] **Step 6: Verify Merkle tree behaviour at depth**
 
 Insert 1000 leaves into a `HistoricMerkleTree<20, Bytes<32>>`, confirm `checkRoot` accepts a path generated against an *earlier* root, and time `findPathForLeaf` versus `pathForLeaf` to confirm the O(n) warning is real at this size.
 
-- [ ] **Step 7: Write the verification report**
+- [x] **Step 7: Write the verification report**
 
 Record for each assumption: confirmed / refuted / changed, the evidence, and the chosen constants. Any refutation blocks the plan and returns to the spec.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add spikes/ docs/verification/
