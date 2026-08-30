@@ -106,17 +106,23 @@ These are the properties on which correctness rests. Every one is enforced in-ci
 
 ## 4. Midnight constraints that shape the design
 
-Verified against Midnight documentation and source on 2026-08-29. **Verification was by documentation and source inspection only** — no Compact compiler or devnet was available in the authoring environment. Every item here is re-verified by execution as the first task of Phase 1a (§7.1).
+Every constraint below was **re-verified by compiling and running code** on 2026-08-29 (Phase 1a Task 1). Nothing was refuted. Where execution disagreed with the documentation this section was written from, the text below is the executed result and the original claim is noted. Full evidence and toolchain pins: `docs/verification/2026-08-29-assumptions.md`.
 
 ### 4.1 Compact is a bounded language
 
 Recursion is disallowed. Loop bounds must be resolvable at compile time. A circuit cannot traverse a structure whose depth or width is unknown when the circuit is compiled.
+
+**Compact also has no mutable locals.** `const` is the only binding form; assignment is legal only to ledger ADT fields. An accumulating fold therefore cannot be written as a loop over an accumulator at all — it is an unrolled chain of `const` bindings, one per contributor, emitted by a generator. `fold` is a reserved keyword and cannot name a circuit.
 
 **Consequence — this is the single most design-shaping constraint in the system.** "Aggregate everything reachable from this principal" is *not* expressible as one circuit. The design therefore uses:
 
 **Hierarchical accumulation.** Every account maintains a committed running aggregate of its own income — total, period bounds, and minimum assurance tier. A composition does not walk the subtree beneath it. It folds a source account's *already-committed aggregate* into the principal's, in one bounded step, applying the attribution weight.
 
 Depth becomes repeated bounded folds rather than one unbounded walk. Each fold is `O(1)` in circuit size. `MAX_FANIN` sources fold per invocation; a principal with more sources accumulates across several transactions, tracking progress in ledger state — the batching pattern Midnight's own `changePin` circuit uses for exactly this reason.
+
+**`MAX_FANIN` is 16, chosen from measurement.** Circuit instructions grow linearly with fan-in, but the proving key does not: it doubles from N=2 to 4 to 8 and then stops, growing only ×1.01 from 8 to 16. PLONK pads to a power-of-two domain, so 8 and 16 cost the same to prove — picking 8 pays for 16 and uses half of it. N=32 is out of reach: its compile alone ran 13m42s at 15.9 GB resident without finishing. The verifier key is 2,119 bytes at every fan-in, so on-chain verification cost does not depend on fan-in at all.
+
+Because the fold is generated rather than parameterised, `MAX_FANIN` lives in contract source. The `@nokto-network/schema` constant records what the deployed contract was generated with; a test asserts the two agree.
 
 This is not a workaround. It is strictly better: a disclosure proof's cost is independent of how large the graph beneath the principal is, so a person with forty income sources proves as cheaply as one with two.
 
@@ -125,9 +131,11 @@ This is not a workaround. It is strictly better: a disclosure proof's cost is in
 Two findings, both load-bearing:
 
 - **A contract enforces rules on shielded value only while it custodies the coin.** Once value sits in a user's wallet, they spend it with their own key, outside any contract. Entitlement rules are therefore enforceable only on vault-held value.
-- **`sendShielded` does not currently create coin ciphertexts.** A contract can reliably deliver shielded value only to the *caller* of the transaction. It cannot push value to a third party and have them learn of it.
+- **`sendShielded` creates no coin ciphertext.** A contract can send value to any public key — the output records the target faithfully — but it can only *tell* the caller. Verified by execution: a payment to the caller and a payment to an arbitrary third party produce structurally identical outputs carrying `coinInfo` and `recipient` and nothing else. Neither carries an encrypted note a recipient could scan the chain for. A non-caller would have to learn the coin's nonce out of band to ever spend it, which is not something a protocol can depend on.
 
 **Consequence.** An issuer cannot push income into a holder's wallet. Income lands in the **vault**, the holder's position is tracked as commitments, and the holder **pulls** on withdrawal as the transaction caller. Nokto's custody model is therefore a platform consequence, not a preference — and it is exactly what makes entitlement enforceable at all.
+
+Both findings were confirmed by compiling and running code, not by reading documentation. See `docs/verification/2026-08-29-assumptions.md`.
 
 `midnight-ledger`'s `token-vault.compact` integration test is the working reference for the deposit / merge / withdraw lifecycle, including the consume-and-recreate pattern for merging a new deposit into an existing vault coin.
 
@@ -145,7 +153,19 @@ Shielded value lives in immutable coins. Changing an amount means consuming the 
 
 ### 4.5 In-circuit issuer signatures are proven practice
 
-Schnorr signatures over Jubjub — Midnight's native embedded curve — verify inside a circuit. `jubjubSchnorrVerify` is landing in the standard library; until it does, a hand-rolled `schnorr.compact` module is the documented approach.
+Schnorr signatures over Jubjub — Midnight's native embedded curve — verify inside a circuit. **`jubjubSchnorrVerify` is already in the standard library**, so no hand-rolled `schnorr.compact` module is needed:
+
+```compact
+jubjubSchnorrVerify<size>(
+  message: Vector<size, Field>,
+  signature: JubjubSchnorrSignature,   // { announcement: JubjubPoint, response: Field }
+  verifyingKey: JubjubPoint
+): Boolean
+```
+
+**The signed message is a vector of field elements, not bytes.** Any byte-oriented canonical encoding is unusable here; the canonical signed message is a fixed-length `Vector<n, Field>`, and the append-only versioning rule applies to that layout.
+
+**`jubjubSchnorrVerifyingKey` is not in scope in-circuit.** Key derivation is off-chain only, so an issuer's verifying key is derived off-chain and registered on-chain as a `JubjubPoint`. Note also that the argument order differs between the two sides: in-circuit `(msg, sig, vk)`, TypeScript `(rtType, msg, verifyingKey, sig)`.
 
 Midnight's **ZK Loan DApp is structurally the same pattern Nokto needs**: a trusted attestation provider signs data off-chain, the provider's public key is registered on-chain, the circuit verifies the signature over private witness data, and only the outcome reaches the ledger. Nokto generalises it from one provider and one credit record to a tiered registry over a composition graph.
 
@@ -153,9 +173,18 @@ Midnight's **ZK Loan DApp is structurally the same pattern Nokto needs**: a trus
 
 ### 4.6 Merkle trees
 
-`MerkleTree<n, T>` and `HistoricMerkleTree<n, T>`, depth `2 ≤ n ≤ 32`. `HistoricMerkleTree.checkRoot` accepts historic roots, which matters because income logs are append-heavy and every insert would otherwise invalidate outstanding proofs.
+`MerkleTree<n, T>` and `HistoricMerkleTree<n, T>`, depth `1 < n ≤ 32`. `HistoricMerkleTree.checkRoot` accepts historic roots, which matters because income logs are append-heavy and every insert would otherwise invalidate outstanding proofs. Confirmed at depth 20 and 1,000 leaves: a path snapshotted at 50 leaves still verifies after 30 further insertions, while the same stale path against a plain `MerkleTree<20>` is rejected.
 
-**Consequence.** Income logs and vault positions use `HistoricMerkleTree`. `findPathForLeaf` is `O(n)` and is not used at scale; the SDK tracks leaf indices so `pathForLeaf` can be used instead.
+**Consequence.** Income logs and vault positions use `HistoricMerkleTree`. `findPathForLeaf` measured 4.1× slower than `pathForLeaf` at 1,000 leaves and degrades from there, so the SDK tracks leaf indices and never scans.
+
+**A silent footgun.** `insert` and `insertHash` are not interchangeable, and mismatching them fails *quietly* — `checkRoot` returns false rather than raising, producing a contract that compiles, runs, and rejects every valid proof:
+
+| Insert | Circuit-side root helper | TypeScript lookup |
+|---|---|---|
+| `insert(leaf)` | `merkleTreePathRoot<n, T>(path)` | `findPathForLeaf(rawLeaf)` |
+| `insertHash(hash)` | `merkleTreePathRootNoLeafHash<n>(path)` | `pathForLeaf(index, hash)` |
+
+Every component touching a Merkle tree states which pairing it uses.
 
 ---
 
@@ -281,12 +310,12 @@ Committed with `persistentCommit` under a domain separator. A fold verifies the 
 
 ### 7.1 Phase 1a — protocol foundation
 
-**Task 0, blocking everything else: re-verify §4 by execution.** Install the Compact toolchain, stand up a local devnet, and for each of the five assumptions write a minimal contract that compiles *and runs*. Documentation-verified is not verified. If any assumption fails, the design changes before code is written against it.
+**Task 0, blocking everything else: re-verify §4 by execution. — Done, 2026-08-29.** All five assumptions confirmed by contracts that compile *and run*; nothing refuted. Four findings changed this document: `MAX_FANIN` is 16 rather than a guess, `jubjubSchnorrVerify` is already in the standard library and takes a field-element message rather than bytes, Compact has no mutable locals so the fold is generated rather than looped, and the delivery constraint is about informing a recipient rather than reaching one. Evidence and toolchain pins: `docs/verification/2026-08-29-assumptions.md`.
 
 Then, in order:
 
-1. **`@nokto-network/schema`** — types, the signed-message layout, the predicate language, conformance vectors. Nothing depends on Midnight; this package is pure data.
-2. **`lib/identity.compact`, `lib/schnorr.compact`** — derived identity and in-circuit signature verification, with the recipient-binding requirement of §4.5 enforced and tested by a replay-attack test that must fail.
+1. **`@nokto-network/schema`** — types, the signed-message layout as a fixed-length `Vector<n, Field>` (§4.5), the predicate language, conformance vectors. Nothing depends on Midnight; this package is pure data.
+2. **`lib/identity.compact`** — derived identity. In-circuit signature verification needs no module of ours: `jubjubSchnorrVerify` is in the standard library (§4.5). The recipient-binding requirement of §4.5 is enforced in the income-log circuit and tested by a replay-attack test that must fail.
 3. **`issuer-registry`** — register, revoke, resolve key → tier.
 4. **`passport`** — commitment registry with holder-type binding.
 5. **`account`** — vault deposit/withdraw following `token-vault.compact`; income log append with in-circuit signature verification; committed aggregate maintenance.
