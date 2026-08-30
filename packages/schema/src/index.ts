@@ -15,3 +15,11 @@ export type { IssuerRecord } from './issuer.js';
 
 export { bytes32ToFields, encodeSignedMessage } from './encode.js';
 export { VECTORS } from './vectors.js';
+
+export {
+  BindingScheme,
+  BINDING_SCHEME_ORDER,
+  IMPLEMENTED_BINDING_SCHEMES,
+  bindingSchemeAtLeast,
+} from './subject.js';
+export type { SubjectBinding } from './subject.js';

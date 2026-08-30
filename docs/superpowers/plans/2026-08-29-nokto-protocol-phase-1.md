@@ -1701,20 +1701,40 @@ git commit -m "docs: add canonical boundary document and update working context"
 
 ---
 
-### Task 14: `passport` — identity commitment registry
+### Task 14: `passport` — interim subject binding, built to be replaced
 
-**Execute before Task 6** — `account` binds each account to a passport, so this
+**Execute before Task 6** — `account` binds each account to a subject, so this
 must exist first. It is numbered last only to avoid renumbering cross-references.
 
+> **Midnight Passport is still in development.** Everything this task ships is a
+> placeholder. What Nokto can establish today is that a holder controls the
+> secret behind their subject id and has *declared* their own holder type — a
+> proof of key control and nothing more. It does not establish that the holder is
+> a person, a company, or the operator of a given agent. Treat the binding
+> mechanism as temporary and the seam around it as the deliverable.
+
+**Three properties make the swap safe. Do not weaken any of them.**
+
+1. **A subject id never comes from the passport.** It is derived from the holder's own secret (Task 4). Accounts, income logs, and compositions all reference the subject id, so re-binding a subject under a stronger scheme leaves every one of them intact. A binding is metadata *about* a subject; it is never the subject's identity. **Nothing may derive a subject id from a passport** — that single mistake would make the swap a migration of the entire ledger.
+2. **Every binding records the scheme that produced it.** Schemes are append-only ids mirroring `BindingScheme` in `@nokto-network/schema` (`SelfAsserted = 1`; `MidnightPassport = 2` reserved and deliberately not issuable). Old and new bindings coexist; nothing has to migrate at once.
+3. **Consumers go through `lib/subject.compact`, never the registry's internals.** They ask whether a binding meets a *minimum* scheme. That predicate already works, so the day Passport ships no consumer has to change in order to start demanding it — and a verifier can refuse self-asserted bindings from day one.
+
+Guard the reserved scheme with `isIssuable`: a deployment must refuse to mint a binding it cannot actually back. Raising the maximum ahead of the circuit that establishes it would silently issue bindings claiming more than was verified.
+
 **Files:**
-- Create: `contracts/passport/passport.compact`, `contracts/passport/witnesses.ts`
-- Test: `contracts/test/passport.test.ts`
+- Create: `contracts/lib/subject.compact` — the replaceable seam
+- Create: `contracts/passport/passport.compact`
+- Create: `contracts/test/harness/subject-harness.compact`
+- Create: `packages/schema/src/subject.ts` — `BindingScheme`, `bindingSchemeAtLeast`, `SubjectBinding`
+- Test: `contracts/test/passport.test.ts`, `packages/schema/test/subject.test.ts`
 
 **Interfaces:**
-- Consumes: `deriveIdentity` (Task 4), `HolderType` (Task 2).
-- Produces: circuit `registerPassport(holderType)`; ledger `passports`, `holderTypes`.
+- Consumes: `deriveIdentity` (Task 4), `HolderType` and `BindingScheme` (Task 2).
+- Produces: module `subject`; circuits `registerPassport(holderType, boundAt)`, `revokeOwnPassport()`, pure `bindingCommitment(...)`; ledger `bindings`, `passports`.
 
-- [ ] **Step 1: Write the failing test**
+**Compact has no module-level constants.** Scheme ids are `pure circuit`s, and a test asserts they equal the schema's values — otherwise a verifier asking for scheme 2 could get something else entirely.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/passport.test.ts
@@ -1759,12 +1779,12 @@ describe('passport registry', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/passport.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the contract**
+- [x] **Step 3: Implement the contract**
 
 ```compact
 // contracts/passport/passport.compact
@@ -1791,7 +1811,7 @@ export circuit registerPassport(holderType: Uint<8>): [] {
 }
 ```
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/passport/passport.compact contracts/managed/passport
@@ -1800,7 +1820,7 @@ pnpm vitest run contracts/test/passport.test.ts
 
 Expected: PASS, 4 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add contracts/passport/ contracts/test/passport.test.ts

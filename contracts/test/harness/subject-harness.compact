@@ -1,0 +1,25 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+import "../../lib/subject" prefix subject_;
+
+// TEST HARNESS, not deployed. A module's exports are namespaced and never
+// become contract circuits, so they are unreachable from tests without this.
+
+export pure circuit schemeSelfAsserted(): Uint<8> { return subject_schemeSelfAsserted(); }
+export pure circuit schemeMidnightPassport(): Uint<8> { return subject_schemeMidnightPassport(); }
+export pure circuit schemeMaxImplemented(): Uint<8> { return subject_schemeMaxImplemented(); }
+
+export pure circuit isKnownScheme(s: Uint<8>): Boolean { return subject_isKnownScheme(s); }
+export pure circuit isIssuable(s: Uint<8>): Boolean { return subject_isIssuable(s); }
+export pure circuit schemeAtLeast(a: Uint<8>, m: Uint<8>): Boolean {
+  return subject_schemeAtLeast(a, m);
+}
+export pure circuit isUsable(
+  holderType: Uint<8>, scheme: Uint<8>, boundAt: Uint<64>, active: Boolean,
+  minimumScheme: Uint<8>
+): Boolean {
+  return subject_isUsable(
+    subject_Binding { holderType: holderType, scheme: scheme,
+                      boundAt: boundAt, active: active },
+    minimumScheme);
+}

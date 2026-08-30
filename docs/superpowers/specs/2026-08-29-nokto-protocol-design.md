@@ -35,7 +35,7 @@ This vocabulary is normative. `@nokto-network/schema` and every public interface
 
 | Term | Meaning |
 |---|---|
-| **Account** | A Nokto receiving account. Has a holder type, a passport binding, a vault position, and an income log. |
+| **Account** | A Nokto receiving account. Has a holder type, a subject binding, a vault position, and an income log. |
 | **Holder** | What owns an account: `person`, `company`, or `agent`. |
 | **Principal** | The account on the receiving end of a composition — the party to whom income is attributed. |
 | **Source account** | The account on the earning end of a composition. |
@@ -186,6 +186,38 @@ Midnight's **ZK Loan DApp is structurally the same pattern Nokto needs**: a trus
 
 Every component touching a Merkle tree states which pairing it uses.
 
+### 4.7 Midnight Passport is not shipped, so subject binding is a seam
+
+Midnight Passport is still in development. Nokto cannot depend on it in Phase 1,
+and must not be built in a way that assumes it.
+
+What Nokto can establish today is **self-asserted**: a holder proves control of
+the secret behind their subject id and declares their own holder type. That is a
+proof of key control and nothing more — it does not establish that the holder is
+a person, a company, or the operator of a given agent. Any product claim beyond
+that is unsupported until a stronger scheme exists.
+
+The design treats the binding *mechanism* as replaceable rather than assumed:
+
+- **A subject id never comes from the passport.** It is derived from the
+  holder's own secret (§3, invariant 8). Accounts, income logs, and compositions
+  all reference the subject id, so re-binding a subject under a stronger scheme
+  leaves every one of them intact. A binding is metadata *about* a subject, never
+  the subject's identity. Deriving a subject id from a passport would turn the
+  eventual swap into a migration of the entire ledger.
+- **Every binding records the scheme that produced it.** Scheme ids are
+  append-only, exactly like predicates. `SelfAsserted` is issuable today;
+  `MidnightPassport` is reserved and deliberately not issuable, so a deployment
+  cannot mint a binding it is unable to back.
+- **Consumers ask for a minimum scheme, never for a specific registry.** The
+  predicate exists now, so the day Passport ships no consumer changes in order to
+  demand it — and a verifier can refuse self-asserted bindings immediately.
+
+**Consequence.** Binding strength is a second assurance axis alongside income
+tiers (§2.4). A verifier states both: how well the income is attested, and how
+well the subject earning it is bound. Phase 1 answers the first honestly and the
+second weakly, and says so rather than implying otherwise.
+
 ---
 
 ## 5. Repository architecture
@@ -194,7 +226,7 @@ Every component touching a Merkle tree states which pairing it uses.
 
 ```
 contracts/
-├── passport/          identity commitment registry; holder-type binding
+├── passport/          INTERIM subject binding; replaceable — see §4.7
 ├── account/           receiving account — vault position, income log, committed aggregate
 ├── composition/       composition graph — create/revoke, acyclicity, weights, rules
 ├── issuer-registry/   registered issuer keys bound to assurance tiers
@@ -270,7 +302,7 @@ Roots, sets, and registries. Never an amount, never a balance, never a holder id
 
 | Field | Type | Purpose |
 |---|---|---|
-| `passports` | `HistoricMerkleTree<20, Bytes<32>>` | Passport commitments |
+| `passports` | `HistoricMerkleTree<20, Bytes<32>>` | Subject binding commitments; the commitment covers the scheme, so two schemes never collide (§4.7) |
 | `issuers` | `Map<Bytes<32>, IssuerRecord>` | Registered issuer key → tier, status, rail |
 | `incomeLog` | `HistoricMerkleTree<24, Bytes<32>>` | Income-event commitments across all accounts |
 | `vaultPositions` | `HistoricMerkleTree<20, Bytes<32>>` | Per-account vault position commitments |
@@ -317,7 +349,7 @@ Then, in order:
 1. **`@nokto-network/schema`** — types, the signed-message layout as a fixed-length `Vector<n, Field>` (§4.5), the predicate language, conformance vectors. Nothing depends on Midnight; this package is pure data.
 2. **`lib/identity.compact`** — derived identity. In-circuit signature verification needs no module of ours: `jubjubSchnorrVerify` is in the standard library (§4.5). The recipient-binding requirement of §4.5 is enforced in the income-log circuit and tested by a replay-attack test that must fail.
 3. **`issuer-registry`** — register, revoke, resolve key → tier.
-4. **`passport`** — commitment registry with holder-type binding.
+4. **`passport`** — interim subject binding behind the `lib/subject` seam (§4.7). Self-asserted only; Midnight Passport is reserved, not implemented.
 5. **`account`** — vault deposit/withdraw following `token-vault.compact`; income log append with in-circuit signature verification; committed aggregate maintenance.
 6. **`composition`** — create with acyclicity and conservation checks, revoke.
 7. **`entitlement`** — the bounded fold; claim against an entitlement weight.

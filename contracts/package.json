@@ -2,10 +2,11 @@
   "name": "@nokto-network/contracts",
   "version": "0.0.0",
   "private": true,
-  "description": "Compact contract modules for the Nokto protocol. Not published — the deployed artefact is the compiled contract.",
+  "description": "Compact contract modules for the Nokto protocol. Not published \u2014 the deployed artefact is the compiled contract.",
   "type": "module",
   "scripts": {
     "build": "./build.sh",
+    "pretest": "pnpm --filter @nokto-network/schema build",
     "test": "vitest run"
   },
   "dependencies": {

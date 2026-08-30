@@ -1,0 +1,63 @@
+pragma language_version >= 0.26;
+
+// The subject-binding seam.
+//
+// Midnight Passport is still in development. Everything Nokto binds today is
+// SELF-ASSERTED: the holder proves control of the secret behind their subject
+// id and declares their own holder type. That proves control of a key and
+// nothing about who holds it.
+//
+// This module exists so that fact is replaceable rather than assumed. Every
+// contract that needs "is this subject bound, and how strongly" goes through
+// here instead of reading the passport registry's internals, so swapping the
+// implementation touches this file and the passport contract, not account,
+// composition, entitlement, or disclosure.
+//
+// WHAT MAKES THE SWAP SAFE: a subject id is derived from the holder's own
+// secret (see lib/identity), NOT issued by the binding scheme. Accounts,
+// compositions, and income logs all reference the subject id, so re-binding a
+// subject under a stronger scheme leaves every one of them intact. A binding is
+// metadata *about* a subject; it is never the subject's identity. Do not
+// introduce anything that derives a subject id from a passport.
+module subject {
+  import CompactStandardLibrary;
+
+  // Scheme ids mirror BindingScheme in @nokto-network/schema and are
+  // APPEND-ONLY. A verifier that pinned a scheme must keep working forever.
+  //
+  // Compact has no module-level constants, so these are pure circuits. A test
+  // asserts they equal the schema's values.
+  export pure circuit schemeSelfAsserted(): Uint<8> { return 1; }
+  export pure circuit schemeMidnightPassport(): Uint<8> { return 2; }
+
+  /**
+   * The strongest scheme this deployment can actually issue. Raise it only when
+   * a circuit exists that can establish the stronger binding — until Midnight
+   * Passport ships, that is self-asserted and nothing else.
+   */
+  export pure circuit schemeMaxImplemented(): Uint<8> { return 1; }
+
+  export struct Binding {
+    holderType: Uint<8>;
+    scheme: Uint<8>;
+    boundAt: Uint<64>;
+    active: Boolean;
+  }
+
+  export pure circuit isKnownScheme(scheme: Uint<8>): Boolean {
+    return scheme >= schemeSelfAsserted() && scheme <= schemeMidnightPassport();
+  }
+
+  export pure circuit isIssuable(scheme: Uint<8>): Boolean {
+    return scheme >= schemeSelfAsserted() && scheme <= schemeMaxImplemented();
+  }
+
+  /** Weakest first: a verifier states a minimum and anything at or above passes. */
+  export pure circuit schemeAtLeast(actual: Uint<8>, minimum: Uint<8>): Boolean {
+    return actual >= minimum;
+  }
+
+  export pure circuit isUsable(b: Binding, minimumScheme: Uint<8>): Boolean {
+    return b.active && schemeAtLeast(b.scheme, minimumScheme);
+  }
+}

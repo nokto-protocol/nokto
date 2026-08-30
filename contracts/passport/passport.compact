@@ -1,0 +1,93 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+import "../lib/identity" prefix identity_;
+import "../lib/subject" prefix subject_;
+
+// Subject binding registry — INTERIM.
+//
+// Midnight Passport is still in development. This contract issues the only
+// scheme Nokto can issue today: SELF-ASSERTED. A holder proves control of the
+// secret behind their subject id and declares their own holder type. That is a
+// proof of key control and NOTHING MORE — it does not establish that the holder
+// is a person, a company, or the operator of a given agent.
+//
+// It is built to be replaced, not extended in place. When Passport ships it
+// becomes a second scheme with its own registration circuit writing into this
+// same `bindings` map, and everything downstream keeps working because:
+//
+//   * a subject id comes from the holder's secret, never from a passport, so
+//     accounts and compositions referencing it survive a re-binding;
+//   * every binding records the scheme that produced it, so old and new
+//     coexist and nothing has to be migrated at once;
+//   * consumers ask lib/subject whether a binding meets a MINIMUM scheme, so a
+//     verifier can refuse self-asserted bindings the day a stronger one exists.
+//
+// Do not add anything here that other contracts read directly. They go through
+// lib/subject.
+
+witness secretKey(): Bytes<32>;
+
+export ledger bindings: Map<Bytes<32>, subject_Binding>;
+export ledger passports: HistoricMerkleTree<20, Bytes<32>>;
+
+/** Holder types, mirroring HolderType in @nokto-network/schema. */
+export pure circuit isKnownHolderType(t: Uint<8>): Boolean {
+  return t <= 2;   // 0 person, 1 company, 2 agent
+}
+
+/**
+ * The commitment published for a binding. The holder type and scheme are public
+ * in `bindings`; this commitment is what an account proves membership against
+ * without revealing which binding it is.
+ */
+export pure circuit bindingCommitment(
+  subjectId: Bytes<32>, holderType: Uint<8>, scheme: Uint<8>
+): Bytes<32> {
+  return persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "nokto:passport:v1"),
+    subjectId,
+    holderType as Field as Bytes<32>,
+    scheme as Field as Bytes<32>]);
+}
+
+/**
+ * Register a self-asserted binding for the caller.
+ *
+ * An agent is not a special case: the same circuit, the same checks. An agent
+ * account composes into its owner exactly as a job composes into a person.
+ */
+export circuit registerPassport(holderType: Uint<8>, boundAt: Uint<64>): [] {
+  assert(disclose(isKnownHolderType(holderType)), "unknown holder type");
+
+  const subjectId = identity_deriveIdentity(secretKey());
+  assert(!bindings.member(disclose(subjectId)), "passport already registered");
+
+  const scheme = subject_schemeSelfAsserted();
+  // Refuse to mint a scheme this deployment cannot actually establish. Without
+  // this, raising SCHEME_MAX_IMPLEMENTED ahead of the circuit that backs it
+  // would silently issue bindings that claim more than was verified.
+  assert(disclose(subject_isIssuable(scheme)), "scheme not issuable here");
+
+  bindings.insert(disclose(subjectId), subject_Binding {
+    holderType: disclose(holderType),
+    scheme: scheme,
+    boundAt: disclose(boundAt),
+    active: true
+  });
+  passports.insertHash(
+    disclose(bindingCommitment(subjectId, holderType, scheme)));
+}
+
+/**
+ * Retire a binding. Kept rather than deleted so history stays auditable, and so
+ * a subject re-bound under a stronger scheme has a visible predecessor.
+ */
+export circuit revokeOwnPassport(): [] {
+  const subjectId = identity_deriveIdentity(secretKey());
+  assert(bindings.member(disclose(subjectId)), "no passport registered");
+  const b = bindings.lookup(disclose(subjectId));
+  bindings.insert(disclose(subjectId), subject_Binding {
+    holderType: b.holderType, scheme: b.scheme,
+    boundAt: b.boundAt, active: false
+  });
+}
