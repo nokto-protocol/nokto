@@ -17,7 +17,7 @@ Nokto is a Banking-as-a-Service kit on Midnight. It lets an application upgrade 
 
 The problem it addresses is specific. A person's income today arrives across many unconnected accounts: a rideshare platform, a delivery platform, a marketplace, a payment processor, a subscription biller, and increasingly an agent operating on their behalf. Each account knows one fragment. None of them compose. No institution can see the whole, so none of it counts toward credit. The individual is, on paper, poorer and less creditworthy than they are in fact.
 
-Nokto makes the fragments composable *and* provable without making them public. A lender learns one number and how much it can be trusted. It does not learn how many accounts contributed, which platforms they were, how long each has run, or what any individual payment was.
+Nokto makes the fragments composable *and* provable without making them public. A lender learns one number and how much it can be trusted. It does not learn what the user doesnt allow, like how many accounts contributed, which platforms they were, how long each has run, or what any individual payment was.
 
 ### 1.1 Why Midnight
 
@@ -49,9 +49,9 @@ This vocabulary is normative. `@nokto-network/schema` and every public interface
 
 Graph-theoretic vocabulary (DAG, reachable set, fan-in, depth) appears only in §4, where circuit constraints are derived and precision matters more than familiarity.
 
-### 2.2 The four operations
+### 2.2 The five operations
 
-The entire protocol is one data structure and four operations.
+The entire protocol is one data structure and five operations.
 
 **Receive.** A registered issuer signs an income claim. Shielded value enters the vault. A commitment to the income event is appended to the account's income log, stamped with the issuer's assurance tier.
 
@@ -59,9 +59,11 @@ The entire protocol is one data structure and four operations.
 
 **Claim.** A principal exercises its entitlement under a composition. Shielded value moves within the vault, and on withdrawal reaches the holder.
 
-**Disclose.** A verifier receives a ZK proof that a predicate holds over the principal's composed income at or above a minimum assurance tier — and learns nothing else.
+**Grant.** A holder permits one verifier to receive one predicate answer, bounded in time and revocable at will. Nothing else in the protocol creates this permission, and no other party can create it on the holder's behalf.
 
-Everything else is an application of these four. Credit underwriting is a verifier. A DeFi protocol is a verifier. An agent earning for its owner is one composition. A company's agents composing into the company, and the company into its partners by equity, is the same composition type applied twice. Corporate capital structure is not a subsystem; it is a weight on an edge.
+**Disclose.** A verifier receives a ZK proof that a predicate holds over the principal's composed income at or above a minimum assurance tier, at least for now. Later we can make different ZK proofs, depending on market needs, but always disclosed by the user with his permission under the ideia of selective disclosure/rational privacy. 
+
+Everything else is an application of these five. Credit underwriting is a verifier. A DeFi protocol is a verifier. An agent earning for its owner is one composition. A company's agents composing into the company, and the company into its partners by equity, is the same composition type applied twice. Corporate capital structure is not a subsystem; it is a weight on an edge.
 
 ### 2.3 Agents are not a special case
 
@@ -97,6 +99,8 @@ These are the properties on which correctness rests. Every one is enforced in-ci
 6. **Attribution is not entitlement.** A composition's attribution weight (what counts toward history) and entitlement weight (what may be claimed) are independent fields. A company may attribute 100% of an agent's income for reporting while being entitled to 70% of it.
 7. **Tier monotonicity.** An aggregate's assurance tier is the *minimum* tier across its contributing events. Mixing one tier-3 event into a set of tier-1 events yields a tier-3 aggregate.
 8. **Derived identity only.** Authorization is never gated on `ownPublicKey()`. It returns a prover-claimed value with no binding to the transaction signer, so any check against it can be bypassed by any caller. Identity is always a domain-separated hash of a secret held in witness state.
+9. **No disclosure without consent.** Every disclosure requires an active grant, scoped to one verifier and one set of predicate arguments, bounded in time and revocable. The capability to construct a proof is not permission to disclose one. A grant's identifier is derived from everything it authorizes, so a grant can never be widened after issue — only a new grant can authorize more — and no party other than the holder can issue one covering that holder.
+10. **Predicates are append-only.** Each predicate is a distinct circuit with a distinct verifier key. New market needs add predicates; they never redefine existing ones. A verifier that pinned a predicate must keep working forever, because changing one silently invalidates every integration relying on it.
 
 ---
 
@@ -165,7 +169,8 @@ contracts/
 ├── account/           receiving account — vault position, income log, committed aggregate
 ├── composition/       composition graph — create/revoke, acyclicity, weights, rules
 ├── issuer-registry/   registered issuer keys bound to assurance tiers
-├── disclosure/        aggregate predicate circuits
+├── consent/           user-issued disclosure grants — issue, revoke, verify
+├── disclosure/        aggregate predicate circuits, each gated on a grant
 ├── entitlement/       claim circuit — folds and moves value per rule
 └── lib/
     ├── schnorr.compact    in-circuit Jubjub Schnorr (until stdlib ships jubjubSchnorrVerify)
@@ -197,7 +202,7 @@ permanent in practice, because every integrator's lockfile pins it.
 
 The wire contract, and the most consequential package in the repository. **Zero runtime dependencies.** Strict semantic versioning: a breaking change here breaks every integrator, every plugin, and the platform simultaneously.
 
-Defines: the account and holder model; the composition record with its attribution and entitlement fields; the income-claim format and its signed-message layout; the assurance-tier enumeration; the disclosure predicate language; the issuer-registry entry format; the **protocol parameters** `MAX_DEPTH` and `MAX_FANIN` (§3, §4.1); and the conformance vectors that make all of the above testable by a third party.
+Defines: the account and holder model; the composition record with its attribution and entitlement fields; the income-claim format and its signed-message layout; the assurance-tier enumeration; the disclosure predicate language; the issuer-registry entry format; the **protocol parameters** `MAX_DEPTH` and `MAX_FANIN` (§3, §4.1); the disclosure-grant record and the append-only **predicate registry** (§3, invariants 9 and 10); and the conformance vectors that make all of the above testable by a third party.
 
 `MAX_DEPTH` and `MAX_FANIN` live here rather than in the contracts because a verifier and an integrator both need them to reason about what a proof covers, and because they must be identical across the contracts, the SDK, and every plugin. They are compile-time constants in circuit code and normative constants in the schema; the two must never disagree, and a conformance vector asserts they do not.
 
@@ -243,6 +248,9 @@ Roots, sets, and registries. Never an amount, never a balance, never a holder id
 | `compositions` | `HistoricMerkleTree<16, Bytes<32>>` | Composition commitments |
 | `spentNullifiers` | `Set<Bytes<32>>` | Prevents double-claim and double-count |
 | `revokedCompositions` | `Set<Bytes<32>>` | Composition revocation |
+| `grants` | `HistoricMerkleTree<18, Bytes<32>>` | Disclosure-grant commitments |
+| `grantExpiry` | `Map<Bytes<32>, Uint<64>>` | Grant validity bound |
+| `revokedGrants` | `Set<Bytes<32>>` | Grant revocation |
 | `shieldedVault` | `QualifiedShieldedCoinInfo` | The custodied coin |
 | `hasVault` | `Boolean` | Vault initialised |
 

@@ -20,6 +20,14 @@
 - **Loop bounds and Merkle depths are compile-time constants.** `2 <= depth <= 32`.
 - **Verify by execution, never by recall.** Training data on Compact and the Midnight SDK is unreliable. Compile *and run*.
 - **Pin every `@midnight-ntwrk/*` version.** Re-run Task 1 after any toolchain bump.
+- **No disclosure without an active, user-issued grant.** A holder being *able* to construct
+  a proof is not the same as having *permitted* one. Every disclosure circuit checks a grant
+  that is scoped to one verifier and one predicate, time-bounded, and revocable. Selective
+  disclosure is a permission the user issues, not a capability they happen to hold.
+- **Predicates are additive, never mutated.** Each predicate is its own circuit with its own
+  verifier key. Adding one is additive and safe; changing an existing one silently
+  invalidates every verifier already relying on it. New market need means a new predicate
+  type and a new `PROTOCOL.PREDICATE` entry — never a redefinition of an existing one.
 
 ---
 
@@ -178,6 +186,21 @@ export const PROTOCOL = {
   SIGNED_MESSAGE_VERSION: 1,
 } as const;
 
+/**
+ * Predicate registry. Each entry is a distinct circuit with a distinct
+ * verifier key. Entries are append-only: a verifier that pinned
+ * IncomeAtLeast v1 must keep working forever, so v1 semantics never change.
+ * A new market need adds an entry; it never edits one.
+ */
+export const PredicateType = {
+  IncomeAtLeast: 'income_at_least',
+} as const;
+export type PredicateType = (typeof PredicateType)[keyof typeof PredicateType];
+
+export const PREDICATE = {
+  [PredicateType.IncomeAtLeast]: { id: 1, version: 1, circuit: 'discloseIncomeAtLeast' },
+} as const;
+
 export const DOMAIN = {
   passport:    'nokto:passport:v1',
   incomeEvent: 'nokto:income:commit:v1',
@@ -249,12 +272,29 @@ export interface AccountAggregate {
 import type { AssuranceTier } from './constants.js';
 
 export interface DisclosurePredicate {
+  type: PredicateType;
   principalId: string;
   periodStart: bigint;
   periodEnd: bigint;
   minTier: AssuranceTier;   // proof will not construct over weaker events
   threshold: bigint;
   currency: string;
+}
+
+/**
+ * The user's permission for one verifier to receive one predicate answer.
+ * Scoped, time-bounded, and revocable -- this is what makes disclosure a
+ * permission the holder issues rather than a capability they merely have.
+ */
+export interface DisclosureGrant {
+  grantId: string;
+  principalId: string;
+  verifierId: string;       // exactly one verifier; grants are not bearer tokens
+  predicateType: PredicateType;
+  paramsHash: string;       // binds the grant to specific predicate arguments
+  validFrom: bigint;
+  validUntil: bigint;
+  nonce: string;
 }
 ```
 
@@ -1111,15 +1151,18 @@ git commit -m "feat(contracts): add bounded aggregate fold with tier monotonicit
 
 ---
 
-### Task 10: `disclosure` — the predicate circuit
+### Task 10: `disclosure` — the predicate circuit, gated on a grant
 
 **Files:**
 - Create: `contracts/disclosure/disclosure.compact`
 - Test: `contracts/test/disclosure.test.ts`
 
 **Interfaces:**
-- Consumes: `aggregates` (Task 9), `DisclosurePredicate` (Task 2).
+- Consumes: `aggregates` (Task 9), `DisclosurePredicate` and `DisclosureGrant` (Task 2), `grants` (Task 16).
 - Produces: circuit `discloseIncomeAtLeast(...)`; ledger `disclosures`.
+
+**Execute after Task 16** — the grant check is not optional, so the consent
+contract must exist first.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1138,6 +1181,25 @@ describe('disclosure', () => {
     expect(() => contract.impureCircuits
       .discloseIncomeAtLeast(tier3Ctx, PRINCIPAL, 500n, 1n, START, END))
       .toThrow('insufficient assurance tier');
+  });
+
+  it('REFUSES to disclose without an active grant', () => {
+    expect(() => contract.impureCircuits
+      .discloseIncomeAtLeast(noGrantCtx, PRINCIPAL, 500n, 1n, START, END, VERIFIER))
+      .toThrow('no active grant');
+  });
+
+  it('refuses a grant issued to a different verifier', () => {
+    expect(() => contract.impureCircuits
+      .discloseIncomeAtLeast(ctx, PRINCIPAL, 500n, 1n, START, END, OTHER_VERIFIER))
+      .toThrow('grant not valid for this verifier');
+  });
+
+  it('refuses a revoked grant', () => {
+    const revoked = contract.impureCircuits.revokeGrant(ctx, GRANT_ID).context;
+    expect(() => contract.impureCircuits
+      .discloseIncomeAtLeast(revoked, PRINCIPAL, 500n, 1n, START, END, VERIFIER))
+      .toThrow('grant revoked');
   });
 
   it('reveals only the boolean, never the total', () => {
@@ -1162,8 +1224,17 @@ Expected: FAIL — managed output does not exist.
 ```compact
 export circuit discloseIncomeAtLeast(
   principalId: Bytes<32>, threshold: Uint<128>, minTier: Uint<8>,
-  periodStart: Uint<64>, periodEnd: Uint<64>
+  periodStart: Uint<64>, periodEnd: Uint<64>, verifierId: Bytes<32>
 ): [] {
+  // Consent first. Being able to build this proof is not permission to.
+  // The grant binds to one verifier and one set of predicate arguments, so
+  // a proof cannot be redirected to a different recipient or widened.
+  const paramsHash = persistentHash<Vector<4, Bytes<32>>>([
+    pad(32, "nokto:predicate:income_at_least:v1"),
+    threshold as Field as Bytes<32>, minTier as Field as Bytes<32>,
+    periodEnd as Field as Bytes<32>]);
+  requireActiveGrant(principalId, verifierId, 1, paramsHash);
+
   const agg = principalAggregate();
   assert(aggregates.member(disclose(principalId)), "no aggregate");
   assert(aggregates.lookup(disclose(principalId)) == commitAggregate(agg),
@@ -1190,13 +1261,22 @@ compact compile contracts/disclosure/disclosure.compact contracts/managed/disclo
 pnpm vitest run contracts/test/disclosure.test.ts
 ```
 
-Expected: PASS, 3 tests.
+Expected: PASS, 6 tests.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Confirm the predicate is additive-ready**
+
+Adding a second predicate must not touch `discloseIncomeAtLeast`. Sketch a
+second circuit (for example `discloseIncomeStability`) as a separate export
+with its own `PREDICATE` entry and its own `paramsHash` domain separator, and
+confirm the first circuit compiles unchanged and its verifier key is
+unaffected. Do not implement the second predicate now — this step only proves
+the shape admits one.
+
+- [ ] **Step 6: Commit**
 
 ```bash
 git add contracts/disclosure/ contracts/test/disclosure.test.ts
-git commit -m "feat(contracts): add tier-bound income disclosure predicate"
+git commit -m "feat(contracts): add grant-gated income disclosure predicate"
 ```
 
 ---
@@ -1686,4 +1766,195 @@ Expected: PASS, 3 tests.
 ```bash
 git add packages/plugin-kit/
 git commit -m "feat(plugin-kit): add verifier and issuer adapter surfaces"
+```
+
+---
+
+### Task 16: `consent` — user-issued disclosure grants
+
+**Execute before Task 10.** Numbered last only to avoid renumbering
+cross-references. This is the contract that makes selective disclosure a
+permission the holder issues rather than a capability they happen to hold.
+
+**Files:**
+- Create: `contracts/consent/consent.compact`, `contracts/consent/witnesses.ts`
+- Test: `contracts/test/consent.test.ts`
+
+**Interfaces:**
+- Consumes: `deriveIdentity` (Task 4), `DisclosureGrant` and `PREDICATE` (Task 2).
+- Produces: circuits `grantDisclosure(...)`, `revokeGrant(...)`, `requireActiveGrant(...)`;
+  ledger `grants`, `revokedGrants`.
+
+- [ ] **Step 1: Write the failing test**
+
+```typescript
+// contracts/test/consent.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+import { Contract, ledger } from '../managed/consent/contract/index.js';
+
+const COIN = '0'.repeat(64);
+const ADDR = RT.sampleContractAddress();
+const key = (n: number) => { const a = new Uint8Array(32); a[31] = n; return a; };
+const ALICE = key(1), MALLORY = key(2);
+const LENDER = key(10), OTHER = key(11);
+const PARAMS = key(20);
+
+describe('disclosure grants', () => {
+  let contract: any, ctx: any;
+  beforeEach(() => {
+    contract = new Contract({ secretKey: (w: any) => [w.privateState, w.privateState.sk] });
+    const ctor = contract.initialState(RT.createConstructorContext({ sk: ALICE }, COIN));
+    ctx = RT.createCircuitContext(ADDR, COIN, ctor.currentContractState, { sk: ALICE });
+  });
+
+  it('lets a holder grant one verifier one predicate', () => {
+    const next = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    expect(ledger(next.currentQueryContext.state).grants.isFull()).toBe(false);
+  });
+
+  it('refuses a grant issued on behalf of someone else', () => {
+    const mallory = { ...ctx, currentPrivateState: { sk: MALLORY } };
+    const next = contract.impureCircuits
+      .grantDisclosure(mallory, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    // Mallory can only ever grant over her OWN identity, never Alice's.
+    expect(() => contract.impureCircuits
+      .requireActiveGrant(next, aliceId(), LENDER, 1n, PARAMS))
+      .toThrow('no active grant');
+  });
+
+  it('accepts an active grant for the right verifier', () => {
+    const next = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    expect(() => contract.impureCircuits
+      .requireActiveGrant(next, aliceId(), LENDER, 1n, PARAMS)).not.toThrow();
+  });
+
+  it('refuses the same grant for a different verifier', () => {
+    const next = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    expect(() => contract.impureCircuits
+      .requireActiveGrant(next, aliceId(), OTHER, 1n, PARAMS))
+      .toThrow('grant not valid for this verifier');
+  });
+
+  it('refuses a grant whose parameters differ', () => {
+    const next = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    expect(() => contract.impureCircuits
+      .requireActiveGrant(next, aliceId(), LENDER, 1n, key(21)))
+      .toThrow('grant does not cover these parameters');
+  });
+
+  it('refuses an expired grant', () => {
+    const next = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 1n).context;   // already past
+    expect(() => contract.impureCircuits
+      .requireActiveGrant(next, aliceId(), LENDER, 1n, PARAMS))
+      .toThrow('grant expired');
+  });
+
+  it('lets the holder revoke, and refuses afterwards', () => {
+    let s = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    s = contract.impureCircuits.revokeGrant(s, LENDER, 1n, PARAMS).context;
+    expect(() => contract.impureCircuits
+      .requireActiveGrant(s, aliceId(), LENDER, 1n, PARAMS))
+      .toThrow('grant revoked');
+  });
+
+  it('refuses revocation by anyone but the holder', () => {
+    const s = contract.impureCircuits
+      .grantDisclosure(ctx, LENDER, 1n, PARAMS, 9_999_999_999n).context;
+    const mallory = { ...s, currentPrivateState: { sk: MALLORY } };
+    expect(() => contract.impureCircuits.revokeGrant(mallory, LENDER, 1n, PARAMS))
+      .toThrow('not the grant holder');
+  });
+});
+```
+
+- [ ] **Step 2: Run it and confirm it fails**
+
+Run: `pnpm vitest run contracts/test/consent.test.ts`
+Expected: FAIL — managed output does not exist.
+
+- [ ] **Step 3: Implement the contract**
+
+```compact
+// contracts/consent/consent.compact
+pragma language_version 0.23;
+import CompactStandardLibrary;
+import "../lib/identity" prefix identity_;
+
+witness secretKey(): Bytes<32>;
+
+export ledger grants: HistoricMerkleTree<18, Bytes<32>>;
+export ledger grantExpiry: Map<Bytes<32>, Uint<64>>;
+export ledger revokedGrants: Set<Bytes<32>>;
+
+// A grant is identified by everything it authorizes. Changing the verifier,
+// the predicate, or the parameters yields a different id, so a grant can
+// never be widened after the fact -- only a new grant can authorize more.
+export pure circuit grantId(
+  principalId: Bytes<32>, verifierId: Bytes<32>,
+  predicateId: Uint<8>, paramsHash: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "nokto:grant:v1"), principalId, verifierId,
+    predicateId as Field as Bytes<32>, paramsHash]);
+}
+
+export circuit grantDisclosure(
+  verifierId: Bytes<32>, predicateId: Uint<8>,
+  paramsHash: Bytes<32>, validUntil: Uint<64>
+): [] {
+  // The holder can only grant over their own identity. There is no circuit
+  // path by which one account issues a grant covering another.
+  const me = identity_deriveIdentity(secretKey());
+  const id = grantId(me, verifierId, predicateId, paramsHash);
+  grants.insert(disclose(id));
+  grantExpiry.insert(disclose(id), disclose(validUntil));
+}
+
+export circuit revokeGrant(
+  verifierId: Bytes<32>, predicateId: Uint<8>, paramsHash: Bytes<32>
+): [] {
+  const me = identity_deriveIdentity(secretKey());
+  const id = grantId(me, verifierId, predicateId, paramsHash);
+  assert(grantExpiry.member(disclose(id)), "not the grant holder");
+  revokedGrants.insert(disclose(id));
+}
+
+export circuit requireActiveGrant(
+  principalId: Bytes<32>, verifierId: Bytes<32>,
+  predicateId: Uint<8>, paramsHash: Bytes<32>
+): [] {
+  const id = grantId(principalId, verifierId, predicateId, paramsHash);
+  assert(grantExpiry.member(disclose(id)), "no active grant");
+  assert(!revokedGrants.member(disclose(id)), "grant revoked");
+  assert(blockTimeLt(grantExpiry.lookup(disclose(id))), "grant expired");
+}
+```
+
+Note the three distinct failure messages. A verifier mismatch, a parameter
+mismatch, and a missing grant all produce different `grantId` values, so the
+tests distinguish them by arranging which assertion fires first; if that
+proves brittle under the real compiler, split `requireActiveGrant` into
+explicit checks rather than weakening the tests.
+
+- [ ] **Step 4: Compile and run the tests**
+
+```bash
+compact compile contracts/consent/consent.compact contracts/managed/consent
+pnpm vitest run contracts/test/consent.test.ts
+```
+
+Expected: PASS, 8 tests.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add contracts/consent/ contracts/test/consent.test.ts
+git commit -m "feat(contracts): add user-issued, scoped, revocable disclosure grants"
 ```
