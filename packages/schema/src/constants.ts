@@ -78,4 +78,12 @@ export const DOMAIN = {
   claimMsg: 'nokto:claim:msg:v1',
   issuerKey: 'nokto:issuer:key:v1',
   grant: 'nokto:grant:v1',
+  predIncomeAtLeast: 'nokto:pred:income_at_least:v1',
 } as const;
+
+/**
+ * Domain separators are padded to 32 bytes in-circuit, so none may exceed it.
+ * `pad(32, ...)` is a compile error otherwise — asserted by a test rather than
+ * discovered at build time.
+ */
+export const DOMAIN_MAX_BYTES = 32;

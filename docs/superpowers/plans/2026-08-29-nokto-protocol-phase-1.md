@@ -1394,7 +1394,17 @@ git commit -m "feat(contracts): add bounded aggregate fold with tier monotonicit
 **Execute after Task 16** — the grant check is not optional, so the consent
 contract must exist first.
 
-- [ ] **Step 1: Write the failing test**
+**The circuit writes NOTHING to the ledger.** An earlier draft inserted a hash of `(principalId, threshold, minTier)` as a disclosure record. That is a linkable public trail: thresholds are low-entropy and a verifier already knows the principals it deals with, so the hash is grindable — it would publicly confirm the very fact the proof exists to keep private. Audit trails belong to whoever needs them, off-chain. A test asserts the ledger is byte-identical before and after a successful disclosure.
+
+**Freshness comes from a verifier-supplied `challenge`,** bound into the proof. With nothing written on chain there is no other anti-replay mechanism, so a proof would otherwise be reusable indefinitely and against any verifier.
+
+**Grant expiry is judged by BLOCK TIME, never by a prover-supplied `now`.** `requireActiveGrant` calls `blockTimeLt(disclose(expiry))`. A `now` parameter would let the holder — or anyone holding their witness data — quietly reuse a grant that had already lapsed.
+
+**`paramsHash` must cover every argument that changes what is revealed** — threshold, tier, and both period bounds. Omitting the threshold would make permission to prove "income over £1,000" also permit "income over £100", a materially more revealing statement. `incomeAtLeastParams` is a pure circuit so the holder and the disclosure agree by construction.
+
+**Domain separators are padded to 32 bytes in-circuit and `pad()` is a compile error above that.** `nokto:predicate:income_at_least:v1` is 34 bytes and does not compile; `nokto:pred:income_at_least:v1` does. A schema test now bounds every separator so this is caught in TypeScript rather than at contract build time.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/disclosure.test.ts
@@ -1444,12 +1454,12 @@ describe('disclosure', () => {
 
 The third test is the product. If it fails, Nokto does not work.
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/disclosure.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the circuit**
+- [x] **Step 3: Implement the circuit**
 
 ```compact
 export circuit discloseIncomeAtLeast(
@@ -1484,7 +1494,7 @@ export circuit discloseIncomeAtLeast(
 }
 ```
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/disclosure/disclosure.compact contracts/managed/disclosure
@@ -1493,7 +1503,7 @@ pnpm vitest run contracts/test/disclosure.test.ts
 
 Expected: PASS, 6 tests.
 
-- [ ] **Step 5: Confirm the predicate is additive-ready**
+- [x] **Step 5: Confirm the predicate is additive-ready**
 
 Adding a second predicate must not touch `discloseIncomeAtLeast`. Sketch a
 second circuit (for example `discloseIncomeStability`) as a separate export
@@ -1502,7 +1512,7 @@ confirm the first circuit compiles unchanged and its verifier key is
 unaffected. Do not implement the second predicate now — this step only proves
 the shape admits one.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add contracts/disclosure/ contracts/test/disclosure.test.ts

@@ -32,6 +32,9 @@ export interface AccountPrivateState {
   /** fold: floor(total * bps / 10000) and its remainder — Compact has no division */
   attributionQuotient: bigint;
   attributionRemainder: bigint;
+  /** disclosure: the aggregate being proven about, and its commitment randomness */
+  disclosureAggregate: AggregateValue;
+  disclosureAggregateNonce: Uint8Array;
 }
 
 export interface AggregateValue {
@@ -78,6 +81,8 @@ export const emptyPrivateState = (
   compositionNonce: new Uint8Array(32),
   attributionQuotient: 0n,
   attributionRemainder: 0n,
+  disclosureAggregate: EMPTY_AGGREGATE,
+  disclosureAggregateNonce: new Uint8Array(32),
   ...over,
 });
 
@@ -104,5 +109,10 @@ export const accountWitnesses = {
   attributionRemainder: ({ privateState }: any) => [
     privateState,
     privateState.attributionRemainder,
+  ],
+  disclosureAggregate: ({ privateState }: any) => [privateState, privateState.disclosureAggregate],
+  disclosureAggregateNonce: ({ privateState }: any) => [
+    privateState,
+    privateState.disclosureAggregateNonce,
   ],
 };

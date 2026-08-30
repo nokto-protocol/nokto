@@ -94,12 +94,15 @@ export circuit requireActiveGrant(
   principalId: Bytes<32>,
   verifierId: Bytes<32>,
   predicateId: Uint<8>,
-  paramsHash: Bytes<32>,
-  now: Uint<64>
+  paramsHash: Bytes<32>
 ): [] {
   const id = grantId(disclose(principalId), disclose(verifierId),
                      disclose(predicateId), disclose(paramsHash));
   assert(!revokedGrants.member(disclose(id)), "grant revoked");
   assert(grants.member(disclose(id)), "no active grant");
-  assert(disclose(now) <= grants.lookup(disclose(id)), "grant expired");
+
+  // Expiry is checked against BLOCK TIME, never against a time supplied by the
+  // prover. A `now` parameter would let the holder — or anyone who obtained
+  // their witness data — quietly reuse a grant that had already lapsed.
+  assert(blockTimeLt(disclose(grants.lookup(disclose(id)))), "grant expired");
 }

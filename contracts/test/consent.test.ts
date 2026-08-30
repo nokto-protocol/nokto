@@ -21,8 +21,10 @@ const PARAMS = sk(20);
 const OTHER_PARAMS = sk(21);
 
 const INCOME_AT_LEAST = BigInt(PREDICATE[PredicateType.IncomeAtLeast].id);
-const FOREVER = 9_999_999_999n;
-const NOW = 1_756_000_000n;
+const FOREVER = 4_000_000_000n;
+/** The simulator's block time starts at 0, so anything positive is the future. */
+const FAR_FUTURE = 4_000_000_000n;
+const ALREADY_PAST = 0n;
 
 const deploy = () =>
   Sim.deploy<PS>(new Contract(accountWitnesses), ledger, emptyPrivateState(sk(ALICE)));
@@ -38,13 +40,8 @@ const grant = (
   return g.call('grantDisclosure', verifier, INCOME_AT_LEAST, params, until);
 };
 
-const check = (
-  g: Sim<PS>,
-  principal: number,
-  verifier = LENDER,
-  params = PARAMS,
-  now = NOW,
-) => g.attempt('requireActiveGrant', acct(principal), verifier, INCOME_AT_LEAST, params, now);
+const check = (g: Sim<PS>, principal: number, verifier = LENDER, params = PARAMS) =>
+  g.attempt('requireActiveGrant', acct(principal), verifier, INCOME_AT_LEAST, params);
 
 describe('a grant permits exactly what it names', () => {
   it('accepts the verifier, predicate and parameters it was issued for', async () => {
@@ -73,7 +70,7 @@ describe('a grant permits exactly what it names', () => {
     const g = await deploy();
     await grant(g, ALICE);
     await expect(
-      g.attempt('requireActiveGrant', acct(ALICE), LENDER, 99n, PARAMS, NOW),
+      g.attempt('requireActiveGrant', acct(ALICE), LENDER, 99n, PARAMS),
     ).rejects.toThrow(/no active grant/);
   });
 
@@ -115,12 +112,16 @@ describe('only the holder can grant over their own account', () => {
 });
 
 describe('a grant is bounded and revocable', () => {
-  it('expires', async () => {
+  it('expires, and expiry is judged by BLOCK TIME not by the prover', async () => {
+    // A `now` parameter would let the holder — or anyone holding their witness
+    // data — quietly reuse a grant that had already lapsed. The circuit reads
+    // block time instead, so the chain decides.
     const g = await deploy();
-    await grant(g, ALICE, LENDER, PARAMS, NOW);
+    await grant(g, ALICE, LENDER, PARAMS, ALREADY_PAST);
+    await expect(check(g, ALICE)).rejects.toThrow(/grant expired/);
 
-    await expect(check(g, ALICE, LENDER, PARAMS, NOW)).resolves.toBeDefined();
-    await expect(check(g, ALICE, LENDER, PARAMS, NOW + 1n)).rejects.toThrow(/grant expired/);
+    await grant(g, ALICE, LENDER, OTHER_PARAMS, FAR_FUTURE);
+    await expect(check(g, ALICE, LENDER, OTHER_PARAMS)).resolves.toBeDefined();
   });
 
   it('can be revoked, and revocation takes effect immediately', async () => {

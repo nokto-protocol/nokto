@@ -1,0 +1,93 @@
+// PART — included into a contract, not compiled on its own.
+//
+// The operation everything else exists to serve: a verifier learns that a
+// predicate holds over a principal's composed income at or above a minimum
+// assurance tier, and learns nothing else. Not the total, not how many accounts
+// contributed, not who they are, not any individual amount.
+//
+// THIS CIRCUIT WRITES NOTHING TO THE LEDGER, deliberately. An earlier design
+// inserted a hash of (principalId, threshold, minTier) as a disclosure record.
+// That is a linkable public trail: thresholds are low-entropy and a verifier
+// already knows the principals it deals with, so anyone could grind the hash
+// and confirm "this principal proved income above X" — the exact fact the proof
+// exists to keep private. Audit trails belong to whoever needs them, off-chain.
+//
+// Predicates are APPEND-ONLY. Each is its own circuit with its own verifier
+// key. A new market need adds a circuit; it never edits this one, because a
+// verifier that pinned this predicate must keep working forever.
+
+witness disclosureAggregate(): Aggregate;
+witness disclosureAggregateNonce(): Bytes<32>;
+
+/**
+ * The arguments a grant is bound to.
+ *
+ * The holder computes this when granting and the circuit recomputes it here, so
+ * consent covers the exact question being asked. Every argument that changes
+ * what is revealed belongs in here — omitting the threshold would make
+ * permission to prove "income over £1,000" also permit "income over £1,000,000".
+ */
+export pure circuit incomeAtLeastParams(
+  threshold: Uint<128>,
+  minTier: Uint<8>,
+  periodStart: Uint<64>,
+  periodEnd: Uint<64>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "nokto:pred:income_at_least:v1"),
+    threshold as Field as Bytes<32>,
+    minTier as Field as Bytes<32>,
+    periodStart as Field as Bytes<32>,
+    periodEnd as Field as Bytes<32>]);
+}
+
+/**
+ * Prove that composed income over a period is at least `threshold`, at an
+ * assurance tier no weaker than `minTier`.
+ *
+ * `challenge` is chosen by the verifier and bound into the proof, so a proof
+ * cannot be replayed later or reused with a different verifier. Nothing is
+ * written on chain, so freshness has to come from somewhere — this is it.
+ */
+export circuit discloseIncomeAtLeast(
+  principalId: Bytes<32>,
+  verifierId: Bytes<32>,
+  threshold: Uint<128>,
+  minTier: Uint<8>,
+  periodStart: Uint<64>,
+  periodEnd: Uint<64>,
+  challenge: Bytes<32>
+): [] {
+  // 1. Consent first. Being able to build this proof is not permission to.
+  //    The grant binds one verifier to one exact set of arguments, so a proof
+  //    cannot be redirected to another recipient or widened after the fact.
+  requireActiveGrant(
+    principalId, verifierId, 1,
+    incomeAtLeastParams(threshold, minTier, periodStart, periodEnd));
+
+  // 2. The aggregate must be the committed one. Without this a prover simply
+  //    asserts whatever total clears the threshold.
+  const agg = disclosureAggregate();
+  assert(aggregates.member(disclose(principalId)), "no aggregate");
+  assert(disclose(aggregates.lookup(disclose(principalId))
+           == commitAggregate(principalId, agg, disclosureAggregateNonce())),
+    "aggregate mismatch");
+
+  // 3. The aggregate's period must sit inside the window the verifier asked
+  //    about, or income from outside it would be counted.
+  assert(disclose(agg.periodStart >= periodStart), "aggregate starts before the period");
+  assert(disclose(agg.periodEnd <= periodEnd), "aggregate ends after the period");
+
+  // 4. Assurance. Lower tier values are STRONGER, so the aggregate must not be
+  //    weaker than what was asked for. A proof at minTier 1 will not construct
+  //    over tier-3 income — which is what stops self-declared income being
+  //    presented as issuer-attested.
+  assert(disclose(agg.minTier <= minTier), "insufficient assurance tier");
+
+  // 5. The predicate. Only its RESULT leaves the circuit, never the operand:
+  //    the assertion succeeds or the proof does not exist.
+  assert(disclose(agg.total >= threshold), "income below threshold");
+
+  // 6. Bind the verifier's challenge into the proof so it cannot be replayed.
+  const _bound = disclose(challenge);
+}

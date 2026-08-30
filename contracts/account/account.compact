@@ -19,6 +19,7 @@ include "../parts/vault";
 include "../parts/composition";
 include "../parts/entitlement";
 include "../parts/consent";
+include "../parts/disclosure";
 
 constructor() {
   admin = disclose(identity_deriveIdentity(secretKey()));

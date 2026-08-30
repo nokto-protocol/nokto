@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HolderType, AssuranceTier, PROTOCOL } from '../src/index.js';
+import { HolderType, AssuranceTier, DOMAIN, DOMAIN_MAX_BYTES, PROTOCOL } from '../src/index.js';
 
 describe('schema constants', () => {
   it('exposes the three holder types', () => {
@@ -22,5 +22,21 @@ describe('schema constants', () => {
     expect(PROTOCOL.MAX_FANIN).toBe(16);
     expect(PROTOCOL.SIGNED_MESSAGE_VERSION).toBe(1);
     expect(PROTOCOL.SIGNED_MESSAGE_FIELDS).toBe(11);
+  });
+});
+
+describe('domain separators', () => {
+  it('all fit the 32 bytes pad() allows in-circuit', () => {
+    // pad(32, s) is a COMPILE error when s is longer, so an over-long separator
+    // is only discovered when someone tries to build the contract.
+    for (const [name, value] of Object.entries(DOMAIN)) {
+      expect(new TextEncoder().encode(value).length, `DOMAIN.${name}`)
+        .toBeLessThanOrEqual(DOMAIN_MAX_BYTES);
+    }
+  });
+
+  it('are all distinct — a shared separator makes two hashes linkable', () => {
+    const values = Object.values(DOMAIN);
+    expect(new Set(values).size).toBe(values.length);
   });
 });

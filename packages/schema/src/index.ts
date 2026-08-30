@@ -5,6 +5,7 @@ export {
   PREDICATE,
   PROTOCOL,
   DOMAIN,
+  DOMAIN_MAX_BYTES,
 } from './constants.js';
 
 export type { AccountAggregate, AccountRecord } from './account.js';
