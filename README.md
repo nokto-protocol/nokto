@@ -182,5 +182,5 @@ them is done.
 
 ## Contributing
 
-[What belongs in this repository](docs/governance/boundary.md) is worth reading first —
+[What this repository is](docs/governance/SCOPE.md) is worth reading first —
 publishing here is irreversible, so the bar is deliberate rather than default.

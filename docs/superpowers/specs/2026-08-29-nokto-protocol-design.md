@@ -243,7 +243,7 @@ examples/
 ├── reference-verifier/     a minimal lender consuming a disclosure
 └── reference-issuer/       a minimal issuer producing signed income claims
 docs/
-└── governance/boundary.md                canonical copy; no private duplicate
+└── governance/SCOPE.md                   what the protocol is, and what sits above it
 ```
 
 ### 5.0 A note on the npm scope
@@ -283,11 +283,11 @@ Two extension surfaces, both of which third parties must be able to build agains
 - **Verifier plugins** consume disclosures. A lender, a DeFi protocol, a landlord, a counterparty.
 - **Issuer adapters** produce signed income claims. A payment processor adapter, a marketplace adapter, a rail observer.
 
-### 5.4 The boundary
+### 5.4 Scope
 
-Public, because verification requires it or an integrator requires it: the schema, the contracts and circuits, the SDK, the plugin kit, the assurance-tier definitions, the issuer-registry format and its verification logic, the disclosure predicate language, the reference implementations.
+Part of the protocol, because verification requires it or an integrator requires it: the schema, the contracts and circuits, the SDK, the plugin kit, the assurance-tier definitions, the issuer-registry format and its verification logic, the disclosure predicate language, the reference implementations.
 
-Not public, because it is operational, commercial, or regulatory rather than a protocol mechanism: issuer signing keys and the service that issues with them; the diligence by which an issuer is admitted to a tier; KYC/KYB; custody operations and key management; payment rails and reconciliation; the money ledger; underwriting models; operator consoles; jurisdiction and licensing adapters. See [boundary.md](../../governance/boundary.md).
+Built above the protocol, because it is operational, commercial, or regulatory rather than a mechanism the chain enforces: issuer signing keys and the service that issues with them; the diligence by which an issuer is admitted to a tier; KYC/KYB; custody operations and key management; payment rails and reconciliation; the money ledger; underwriting models; operator consoles; jurisdiction and licensing adapters. Anyone may build these; the protocol requires no particular one of them. See [SCOPE.md](../../governance/SCOPE.md).
 
 The test, unchanged from this repository's founding rule: **anyone verifies; only Nokto issues.** The day a verifier needs private code to check a Nokto proof, the trust model has broken.
 

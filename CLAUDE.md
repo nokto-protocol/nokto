@@ -59,8 +59,8 @@ messages and issue templates as much as to code.
 executed contracts, DPAs, or term sheets · KYC records · real payment data · real fixtures or
 customer data of any kind. Test data is **generated**, never sanitised from something real.
 
-For what belongs here and what does not, see [boundary.md](docs/governance/boundary.md). It
-is the canonical copy.
+For what is part of the protocol and what is built above it, see
+[SCOPE.md](docs/governance/SCOPE.md).
 
 ## Vocabulary
 
