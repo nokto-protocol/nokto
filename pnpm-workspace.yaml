@@ -1,0 +1,9 @@
+# `spikes/` is deliberately excluded: it is a throwaway verification workspace
+# with its own root, and it depends on Midnight packages this workspace does not.
+packages:
+  - 'packages/*'
+
+# pnpm 11 approves build scripts here. The older `onlyBuiltDependencies` list is
+# ignored, and an unapproved build script makes `pnpm exec` itself fail.
+allowBuilds:
+  esbuild: true

@@ -124,7 +124,7 @@ git commit -m "chore: verify Midnight assumptions by execution before Phase 1"
 - Consumes: Task 1's verified constants — `MAX_FANIN = 16`, Merkle depths, and the toolchain pins in `docs/verification/2026-08-29-assumptions.md`.
 - Produces: `HolderType`, `AssuranceTier`, `AccountId`, `Composition`, `IncomeClaim`, `AccountAggregate`, `DisclosurePredicate`, `IssuerRecord`, `PROTOCOL`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // packages/schema/test/schema.test.ts
@@ -156,12 +156,12 @@ describe('schema constants', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm --filter @nokto-network/schema test`
 Expected: FAIL — cannot resolve `../src/index.js`.
 
-- [ ] **Step 3: Implement the constants**
+- [x] **Step 3: Implement the constants**
 
 ```typescript
 // packages/schema/src/constants.ts
@@ -237,7 +237,7 @@ export const DOMAIN = {
 } as const;
 ```
 
-- [ ] **Step 4: Implement the record types**
+- [x] **Step 4: Implement the record types**
 
 ```typescript
 // packages/schema/src/income.ts
@@ -320,12 +320,12 @@ export interface DisclosureGrant {
 }
 ```
 
-- [ ] **Step 5: Run the tests and confirm they pass**
+- [x] **Step 5: Run the tests and confirm they pass**
 
 Run: `pnpm --filter @nokto-network/schema test`
 Expected: PASS, 3 tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add package.json pnpm-workspace.yaml tsconfig.base.json packages/schema/
