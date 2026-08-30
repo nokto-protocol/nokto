@@ -5,7 +5,6 @@
 | **Repository** | `nokto-network/nokto` — public, Apache-2.0 |
 | **Date** | 2026-08-29 |
 | **Status** | Approved design. Phase 1 specified in implementation detail; Phases 2–5 are named milestones with acceptance criteria only. |
-| **Companion** | `nokto-platform/docs/superpowers/specs/2026-08-29-nokto-platform-design.md` (private) |
 
 > **Everything in this repository is published permanently.** This document is written to be public. It contains no partner names, no commercial terms, no funding posture, and no operational procedure.
 
@@ -288,7 +287,7 @@ Two extension surfaces, both of which third parties must be able to build agains
 
 Public, because verification requires it or an integrator requires it: the schema, the contracts and circuits, the SDK, the plugin kit, the assurance-tier definitions, the issuer-registry format and its verification logic, the disclosure predicate language, the reference implementations.
 
-Private, in `nokto-platform`: issuer signing keys and the signing service; the diligence by which an issuer is admitted to a tier; KYC/KYB; custody operations and key management; payment rails and reconciliation; the money ledger; underwriting models; consoles; jurisdiction and licensing adapters.
+Not public, because it is operational, commercial, or regulatory rather than a protocol mechanism: issuer signing keys and the service that issues with them; the diligence by which an issuer is admitted to a tier; KYC/KYB; custody operations and key management; payment rails and reconciliation; the money ledger; underwriting models; operator consoles; jurisdiction and licensing adapters. See [boundary.md](../../governance/boundary.md).
 
 The test, unchanged from this repository's founding rule: **anyone verifies; only Nokto issues.** The day a verifier needs private code to check a Nokto proof, the trust model has broken.
 

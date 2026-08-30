@@ -1723,7 +1723,7 @@ Written fresh. Nothing is restored from any earlier document.
 - Consumes: nothing.
 - Produces: the canonical boundary document referenced by both repositories.
 
-- [ ] **Step 1: Write `docs/governance/boundary.md`**
+- [x] **Step 1: Write `docs/governance/boundary.md`**
 
 Single canonical copy, public, no private duplicate to drift. Contents:
 the open/closed rule in one line; the two binding rules (dependency direction
@@ -1733,21 +1733,26 @@ cases (tier definitions vs. procedures, registry format vs. admission,
 predicate language vs. underwriting model, entitlement enforcement vs.
 regulatory mapping); and the local-override policy for `@nokto-network/*`.
 
-- [ ] **Step 2: Update `CLAUDE.md`**
+**This document is public, so it must state the rule without naming the private
+repository.** Describe the closed side by what it *is* — operational, commercial,
+regulatory — never by where it lives. Naming it here would breach the very rule
+the document exists to state.
+
+- [x] **Step 2: Update `CLAUDE.md`**
 
 Replace "Current state: `LICENSE` only" with the real state. Add the
-vocabulary table (account / composition / principal / assurance tier), the
-four operations, and the §3 invariants — the invariants especially, because
+vocabulary table (account / composition / principal / assurance tier / binding
+scheme), the **five** operations — Grant is one of them — and the §3 invariants — the invariants especially, because
 they are circuit constraints an implementer must not casually relax. Add a
 pointer to `docs/governance/boundary.md`. Keep the Midnight-knowledge-is-
 unreliable section unchanged; it is correct.
 
-- [ ] **Step 3: Update `README.md`**
+- [x] **Step 3: Update `README.md`**
 
 What Nokto is, the four operations, how to verify a disclosure, and how to
 write a verifier or issuer plugin.
 
-- [ ] **Step 4: Verify no dangling references**
+- [x] **Step 4: Verify no dangling references**
 
 ```bash
 grep -rnoE '\[[^]]+\]\([^)]+\.md\)' --include='*.md' . | while IFS= read -r l; do
@@ -1759,7 +1764,12 @@ done
 Expected: no output. A document that points at a file that does not exist is
 the exact failure this repository just spent a cleanup recovering from.
 
-- [ ] **Step 5: Commit**
+**Also grep for any reference to the private repository**, in every file type,
+not only markdown. Rule 2 is absolute and this is the last moment to catch a
+breach cheaply — the repository is unpushed, and after publication a reference
+cannot be withdrawn.
+
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/governance/boundary.md CLAUDE.md README.md
