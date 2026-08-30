@@ -26,6 +26,13 @@ importers:
       '@nokto-network/schema':
         specifier: workspace:*
         version: link:../packages/schema
+    devDependencies:
+      '@nokto-network/plugin-kit':
+        specifier: workspace:*
+        version: link:../packages/plugin-kit
+      '@nokto-network/sdk':
+        specifier: workspace:*
+        version: link:../packages/sdk
 
   packages/plugin-kit:
     dependencies:

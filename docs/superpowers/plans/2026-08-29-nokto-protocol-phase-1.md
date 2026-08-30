@@ -1628,7 +1628,20 @@ The acceptance test for everything above. It must run twice: once with a `person
 - Consumes: everything.
 - Produces: the demonstrable slice.
 
-- [ ] **Step 1: Write the failing end-to-end test**
+**Two levels, and they prove different things. Do not conflate them.**
+
+| Level | Proves | Status |
+|---|---|---|
+| **Simulator slice** | The protocol composes: issuer → receive → compose → fold → grant → disclose → verify, and the privacy properties hold at the state level | **Done** — `contracts/test/e2e/vertical-slice.test.ts`, 11 tests |
+| **Devnet slice** | PLONK proof generation and transaction submission work against a real node | **Not done** — needs `midnight-node`, `indexer-standalone`, and `proof-server` images |
+
+The simulator slice is the acceptance test for the protocol's *logic* and is where the "leaks nothing" assertions belong, because it can inspect ledger state directly. It does **not** exercise proving or submission, so a claim that Phase 1b "runs end to end" is only half-earned until the devnet level runs. Say which level a result came from whenever reporting one.
+
+**The slice runs through the PUBLIC surfaces**, not through internals: the issuer signs via `@nokto-network/plugin-kit`, and the verifier checks with nothing but `@nokto-network/sdk/verify`. If the slice needs an internal import, the boundary is wrong and an integrator could not reproduce it.
+
+**Only one line may differ between the person and the agent run** — the holder type passed to `registerPassport`. A test asserts the two runs produce an identical claim and an identical verdict. If an agent ever needs its own branch here, "agents are not a special case" has stopped being true and the spec needs revisiting, not the test.
+
+- [x] **Step 1: Write the failing end-to-end test**
 
 ```typescript
 // test/e2e/vertical-slice.test.ts
@@ -1664,7 +1677,7 @@ describe.each([HolderType.Person, HolderType.Agent])(
   });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run test/e2e/vertical-slice.test.ts`
 Expected: FAIL — the helpers do not exist yet.

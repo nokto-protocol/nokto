@@ -6,11 +6,15 @@
   "type": "module",
   "scripts": {
     "build": "./build.sh",
-    "pretest": "pnpm --filter @nokto-network/schema build",
+    "pretest": "pnpm --filter @nokto-network/schema build && pnpm --filter @nokto-network/sdk build && pnpm --filter @nokto-network/plugin-kit build",
     "test": "vitest run"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "0.19.0",
     "@nokto-network/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@nokto-network/sdk": "workspace:*",
+    "@nokto-network/plugin-kit": "workspace:*"
   }
 }
