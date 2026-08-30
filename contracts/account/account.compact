@@ -14,6 +14,7 @@ witness secretKey(): Bytes<32>;
 include "../parts/issuers";
 include "../parts/passport";
 include "../parts/income";
+include "../parts/vault";
 
 constructor() {
   admin = disclose(identity_deriveIdentity(secretKey()));

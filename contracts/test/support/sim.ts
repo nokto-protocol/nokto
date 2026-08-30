@@ -82,6 +82,15 @@ export class Sim<PS> {
     return this;
   }
 
+  /** Merge fields into the private state, leaving the rest (e.g. `sk`) alone. */
+  patch(partial: Partial<PS>): this {
+    this.ctx.callContext.currentPrivateState = {
+      ...(this.ctx.callContext.currentPrivateState as object),
+      ...partial,
+    } as PS;
+    return this;
+  }
+
   ledger() {
     return this.ledgerOf(this.ctx.callContext.currentQueryContext.state);
   }

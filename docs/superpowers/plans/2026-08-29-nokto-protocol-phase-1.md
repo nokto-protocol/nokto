@@ -1010,13 +1010,19 @@ git commit -m "feat(contracts): record income with in-circuit issuer signature v
 ### Task 7: `account` — vault deposit and withdraw
 
 **Files:**
-- Modify: `contracts/account/account.compact`
+- Create: `contracts/parts/vault.compact` (included by `account.compact`)
 - Test: `contracts/test/account-vault.test.ts`
 
 **Interfaces:**
-- Produces: circuits `depositShielded(coin)`, `withdrawShielded(amount)`; ledger `shieldedVault`, `hasVault`, `vaultPositions`.
+- Produces: circuits `depositShielded(coin, newNonce)`, `withdrawShielded(amount, path, changeNonce)`, pure `commitPosition(...)`, `positionNullifier(...)`; ledger `vaultCoin`, `hasVault`, `vaultPositions`, `spentPositions`.
 
-- [ ] **Step 1: Write the failing test**
+**Position commitments need randomness.** `commitPosition(accountId, balance)` alone is wrong: two holders with equal balances would produce identical commitments, so the tree would leak which accounts hold the same amount and a balance could be confirmed by guessing it. The commitment takes a nonce, and the withdraw circuit inserts the remainder under a *fresh* nonce.
+
+**Deposit credits the caller, not an arbitrary recipient** — the same constraint that makes withdrawal caller-bound. A third party has no way to learn the position nonce they would need in order to spend the position later, so paying into someone else's vault needs an out-of-band channel the protocol does not yet define. Say so rather than pretending the circuit could do it.
+
+**Adding a part adds a witness, and the composed contract demands all of them.** Every existing test breaks unless the defaults live in one place: `contracts/test/support/witnesses.ts`. Use `sim.patch({...})` to vary one witness without disturbing the rest of the private state.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/account-vault.test.ts
@@ -1056,12 +1062,12 @@ describe('vault', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/account-vault.test.ts`
 Expected: FAIL — `withdrawShielded` is not defined.
 
-- [ ] **Step 3: Implement deposit and withdraw**
+- [x] **Step 3: Implement deposit and withdraw**
 
 Follow the `token-vault.compact` deposit/merge/withdraw lifecycle confirmed in Task 1: `receiveShielded` to take custody, consume-and-recreate to merge, and `sendShielded` to the **caller only**. Positions are commitments in `vaultPositions`; the withdraw circuit proves a position via `merkleTreePathRoot`, binds it to `deriveIdentity(secretKey())`, nullifies it, and inserts the reduced position.
 
@@ -1086,7 +1092,7 @@ export circuit withdrawShielded(amount: Uint<128>, path: MerkleTreePath<20, Byte
 
 Note `ownPublicKey()` appears here as a *delivery destination*, never as an authorization check — authorization is the `deriveIdentity` binding above. Add that as a comment in the source.
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/account/account.compact contracts/managed/account
@@ -1095,7 +1101,7 @@ pnpm vitest run contracts/test/account-vault.test.ts
 
 Expected: PASS, 3 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add contracts/account/ contracts/test/account-vault.test.ts

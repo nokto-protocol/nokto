@@ -3,9 +3,10 @@ import { AssuranceTier, PROTOCOL, type SignedIncomeMessage } from '@nokto-networ
 import { Contract, ledger, pureCircuits } from '../managed/account/contract/index.js';
 import { pureCircuits as identityPure } from '../managed/identity-harness/contract/index.js';
 import { Sim } from './support/sim.js';
+import { accountWitnesses, emptyPrivateState } from './support/witnesses.js';
 import { bytesToHex, currencyToU64, hexToBytes, issuer, signClaim } from './support/issuer.js';
 
-type PS = { sk: Uint8Array };
+type PS = import('./support/witnesses.js').AccountPrivateState;
 
 const key = (n: number) => {
   const a = new Uint8Array(32);
@@ -22,19 +23,12 @@ const nonce = (n: number) => key(100 + n);
 
 const ISSUER = issuer(0x5eed1234n);
 
-/** The signature witness is swapped per call, as a real prover would supply it. */
-let currentSignature: any = null;
-
-const witnesses = {
-  secretKey: ({ privateState }: any): [PS, Uint8Array] => [privateState, privateState.sk],
-  claimSignature: ({ privateState }: any): [PS, any] => [privateState, currentSignature],
-};
 
 /** A registry with one active issuer and Alice bound, ready to receive income. */
 async function readyAccount(tier = AssuranceTier.IssuerAttested) {
-  const a = await Sim.deploy<PS>(new Contract(witnesses), ledger, { sk: ADMIN });
+  const a = await Sim.deploy<PS>(new Contract(accountWitnesses), ledger, emptyPrivateState(ADMIN));
   await a.call('registerIssuer', ISSUER.keyX, ISSUER.keyY, BigInt(tier));
-  a.as({ sk: ALICE });
+  a.as(emptyPrivateState(ALICE));
   await a.call('registerPassport', PERSON, NOW);
   return a;
 }
@@ -60,13 +54,13 @@ function claim(
 
 /** Record a claim, supplying the signature the same way a prover would. */
 async function record(a: Sim<PS>, m: SignedIncomeMessage, sig = signClaim(ISSUER, m)) {
-  currentSignature = sig;
+  a.patch({ signature: sig });
   return a.call('recordIncome', BigInt(m.version), m.amount, currencyToU64(m.currency),
     m.occurredAt, hexToBytes(m.issuerKeyId), BigInt(m.tier), hexToBytes(m.claimNonce));
 }
 
 async function attempt(a: Sim<PS>, m: SignedIncomeMessage, sig = signClaim(ISSUER, m)) {
-  currentSignature = sig;
+  a.patch({ signature: sig });
   return a.attempt('recordIncome', BigInt(m.version), m.amount, currencyToU64(m.currency),
     m.occurredAt, hexToBytes(m.issuerKeyId), BigInt(m.tier), hexToBytes(m.claimNonce));
 }
@@ -111,7 +105,7 @@ describe('replay and forgery', () => {
     const alicesClaim = claim(ALICE);
     const genuineSig = signClaim(ISSUER, alicesClaim);
 
-    a.as({ sk: MALLORY });
+    a.as(emptyPrivateState(MALLORY));
     await a.call('registerPassport', PERSON, NOW);
 
     // The circuit derives recipientId from the CALLER, so Mallory's message is
@@ -168,19 +162,19 @@ describe('the registry governs tier, not the issuer', () => {
 
   it('refuses income once the issuer is revoked', async () => {
     const a = await readyAccount();
-    a.as({ sk: ADMIN });
+    a.as(emptyPrivateState(ADMIN));
     await a.call('revokeIssuer', keyId());
 
-    a.as({ sk: ALICE });
+    a.as(emptyPrivateState(ALICE));
     await expect(attempt(a, claim(ALICE))).rejects.toThrow(/issuer revoked/);
   });
 });
 
 describe('income requires a live subject binding', () => {
   it('rejects a recipient that was never bound', async () => {
-    const a = await Sim.deploy<PS>(new Contract(witnesses), ledger, { sk: ADMIN });
+    const a = await Sim.deploy<PS>(new Contract(accountWitnesses), ledger, emptyPrivateState(ADMIN));
     await a.call('registerIssuer', ISSUER.keyX, ISSUER.keyY, 1n);
-    a.as({ sk: ALICE });
+    a.as(emptyPrivateState(ALICE));
     await expect(attempt(a, claim(ALICE))).rejects.toThrow(/recipient not bound/);
   });
 

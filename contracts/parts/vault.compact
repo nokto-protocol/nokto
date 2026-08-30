@@ -1,0 +1,139 @@
+// PART — included into a contract, not compiled on its own. The includer
+// supplies the pragma, the imports, and the `secretKey` witness.
+//
+// Contract-custodied shielded value, withdrawn by pull.
+//
+// Two findings from Task 1 force this shape, and neither is a preference:
+//
+//   * A contract enforces rules on shielded value only while it CUSTODIES the
+//     coin. Once value sits in a wallet the holder spends it with their own
+//     key, outside any contract, and entitlement rules stop applying.
+//   * sendShielded creates no coin ciphertext. A contract can aim value at any
+//     key but can only TELL the caller, so a non-caller would have to learn the
+//     coin's nonce out of band to ever spend it. Delivery is therefore to the
+//     transaction caller and no one else.
+//
+// The vault holds ONE pooled coin. Per-account entitlement is tracked as
+// commitments, never as ledger integers — a ledger balance would publish
+// exactly what shielding protects.
+
+witness positionBalance(): Uint<128>;
+witness positionNonce(): Bytes<32>;
+
+export ledger vaultCoin: QualifiedShieldedCoinInfo;
+export ledger hasVault: Boolean;
+
+// insert pairs with merkleTreePathRoot and findPathForLeaf: the leaf is stored
+// raw and the circuit re-hashes it. Crossing this pairing fails SILENTLY.
+export ledger vaultPositions: HistoricMerkleTree<20, Bytes<32>>;
+export ledger spentPositions: Set<Bytes<32>>;
+
+/**
+ * A holder's claim on the pooled coin.
+ *
+ * `nonce` is the commitment's randomness and is not optional: without it two
+ * holders with equal balances would produce identical commitments, so the tree
+ * would leak which accounts hold the same amount, and a holder's balance could
+ * be confirmed by guessing it.
+ */
+export pure circuit commitPosition(
+  accountId: Bytes<32>, balance: Uint<128>, nonce: Bytes<32>
+): Bytes<32> {
+  return persistentCommit<Vector<3, Bytes<32>>>(
+    [pad(32, "nokto:vault:commit:v1"),
+     accountId,
+     balance as Field as Bytes<32>],
+    nonce);
+}
+
+/** Distinct domain from the commitment, or the two would be linkable. */
+export pure circuit positionNullifier(commitment: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>(
+    [pad(32, "nokto:vault:nul:v1"), commitment]);
+}
+
+/**
+ * Take custody of shielded value and credit the CALLER's position.
+ *
+ * Credits the caller rather than an arbitrary recipient for the same reason
+ * withdrawal delivers only to the caller: a third party has no way to learn the
+ * position nonce they would need in order to spend the position later. Paying
+ * into someone else's vault needs an out-of-band channel this protocol does not
+ * yet define.
+ */
+export circuit depositShielded(coin: ShieldedCoinInfo, newNonce: Bytes<32>): [] {
+  const me = identity_deriveIdentity(secretKey());
+  receiveShielded(disclose(coin));
+
+  if (hasVault) {
+    // Coins are immutable: merging is consume-and-recreate.
+    const merged = mergeCoinImmediate(vaultCoin, disclose(coin));
+    vaultCoin.writeCoin(merged,
+      right<ZswapCoinPublicKey, ContractAddress>(kernel.self()));
+  } else {
+    vaultCoin.writeCoin(disclose(coin),
+      right<ZswapCoinPublicKey, ContractAddress>(kernel.self()));
+    hasVault = true;
+  }
+
+  vaultPositions.insert(disclose(
+    commitPosition(me, disclose(coin).value, disclose(newNonce))));
+}
+
+/**
+ * Withdraw against the caller's own position.
+ *
+ * The position preimage arrives by witness and is checked against a commitment
+ * proven to be in the tree, so a prover cannot invent a balance. The commitment
+ * binds the position to a derived identity, so a prover cannot spend someone
+ * else's. And the nullifier makes a position one-shot, so the same position
+ * cannot be drained twice.
+ */
+export circuit withdrawShielded(
+  amount: Uint<128>,
+  path: MerkleTreePath<20, Bytes<32>>,
+  changeNonce: Bytes<32>
+): [] {
+  assert(hasVault, "vault empty");
+  const me = identity_deriveIdentity(secretKey());
+
+  // 1. The position must exist. HistoricMerkleTree accepts a path built against
+  //    an earlier root, so a position stays spendable as the tree grows.
+  assert(vaultPositions.checkRoot(
+    disclose(merkleTreePathRoot<20, Bytes<32>>(path))), "unknown position");
+
+  // 2. The witness preimage must be the position that was proven, and it must
+  //    belong to this caller.
+  const balance = positionBalance();
+  const nonce = positionNonce();
+  assert(disclose(path.leaf == commitPosition(me, balance, nonce)),
+    "position not bound to caller");
+
+  assert(disclose(amount <= balance), "insufficient position");
+
+  // 3. One-shot. Without this the same position could be withdrawn repeatedly.
+  const nul = positionNullifier(disclose(path.leaf));
+  assert(!spentPositions.member(disclose(nul)), "position already spent");
+  spentPositions.insert(disclose(nul));
+
+  // 4. Replace the position with the remainder.
+  vaultPositions.insert(disclose(
+    commitPosition(me, (balance - amount) as Uint<128>, disclose(changeNonce))));
+
+  // 5. Deliver to the caller. ownPublicKey() appears here as a DELIVERY
+  //    DESTINATION and never as an authorization check — authorization is the
+  //    derived-identity binding in step 2. If a prover lies about this value
+  //    they only lose access to their own coins.
+  const result = sendShielded(
+    vaultCoin,
+    left<ZswapCoinPublicKey, ContractAddress>(ownPublicKey()),
+    disclose(amount));
+
+  // The vault keeps the change, or the remaining pooled value is lost.
+  if (result.change.is_some) {
+    vaultCoin.writeCoin(result.change.value,
+      right<ZswapCoinPublicKey, ContractAddress>(kernel.self()));
+  } else {
+    hasVault = false;
+  }
+}
