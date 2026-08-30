@@ -1,0 +1,6 @@
+{
+  "exclude": [
+    "spikes/verify/contracts/fold_32.compact",
+    "spikes/verify/contracts/negative/"
+  ]
+}
