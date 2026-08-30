@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Email **security@nokto.network**. Do not open a public issue, a pull request, or a
+Email **security@noktoprotocol.org**. Do not open a public issue, a pull request, or a
 discussion thread.
 
 Useful to include: what you found, how to reproduce it, which component and version,
