@@ -367,7 +367,7 @@ Eleven field elements, fixed slots, append-only. New fields are appended and the
 
 Every slot is well under the ~255-bit field modulus, so nothing is reduced.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // packages/schema/test/vectors.test.ts
@@ -440,12 +440,12 @@ describe('signed message encoding', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm --filter @nokto-network/schema test vectors`
 Expected: FAIL — `bytes32ToFields` is not exported.
 
-- [ ] **Step 3: Implement the encoder**
+- [x] **Step 3: Implement the encoder**
 
 ```typescript
 // packages/schema/src/encode.ts
@@ -512,7 +512,7 @@ export function encodeSignedMessage(m: SignedIncomeMessage): bigint[] {
 }
 ```
 
-- [ ] **Step 4: Add the vector fixture**
+- [x] **Step 4: Add the vector fixture**
 
 ```typescript
 // packages/schema/src/vectors.ts
@@ -545,12 +545,22 @@ export const VECTORS = {
 
 Run the encoder once, paste the eleven decimal strings over the placeholder, and confirm the test passes. This is the one place a literal is generated rather than reasoned out — a golden value by construction.
 
-- [ ] **Step 5: Run the tests and confirm they pass**
+- [x] **Step 5: Run the tests and confirm they pass**
 
 Run: `pnpm --filter @nokto-network/schema test`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 7: Prove the round-trip through a circuit**
+
+The TypeScript tests prove the encoder is self-consistent; the Compact tests prove
+`jubjubSchnorrVerify` works. Neither proves that a message *this encoder* produces
+is accepted by *that circuit*. `spikes/verify/claim.test.ts` closes the gap: both
+conformance vectors are signed off-chain with `jubjubSchnorrSign` and verified by
+`jubjubSchnorrVerify<11>` in-circuit, and three forgeries are rejected — a claim
+replayed into an account differing only in its last byte, a tampered amount, and a
+signature from an unregistered issuer.
+
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/schema/
