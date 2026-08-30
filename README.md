@@ -2,6 +2,27 @@
 
 **Composable, privacy-preserving receiving accounts on [Midnight](https://midnight.network).**
 
+> ## ⚠️ Alpha — do not use this for anything real
+>
+> This is early, unaudited, in-progress work, published so it can be read and
+> discussed. It is **not** ready to be depended on.
+>
+> - **Not on npm.** The `@nokto-network/*` packages are not published. The code
+>   samples below show the intended shape of the interfaces, not something you
+>   can `npm install` today. Build from source if you want to run it.
+> - **Never run against a real network.** Proof generation and transaction
+>   submission are unproven — deployment is blocked on an upstream version split
+>   ([details](docs/verification/2026-08-30-devnet-blocker.md)). Everything that
+>   passes today passes in a simulator.
+> - **Not audited.** No external review of the circuits or the cryptography. The
+>   invariants are tested, which is not the same as being verified by someone
+>   whose job is to break them.
+> - **Interfaces will change.** Nothing here is stable, including the signed
+>   message layout and the predicate registry, which are the two things designed
+>   to be permanent once real. They are not real yet.
+>
+> **Do not put value, personal data, or production keys anywhere near this.**
+
 Income arrives across accounts that do not compose. A rideshare platform, a marketplace, a
 payment processor, a subscription biller, and increasingly an agent earning on someone's
 behalf — each knows one fragment, none know the whole, and so none of it counts toward
@@ -130,7 +151,9 @@ Lower is stronger. A verifier states a minimum, and the tier is bound into the p
 statement — so a proof at tier 1 will not construct over tier-3 income. Self-declared income
 cannot be presented as issuer-attested.
 
-## Building
+## Building from source
+
+The only way to run this today — the packages are not published.
 
 ```bash
 pnpm install
@@ -143,9 +166,19 @@ which versions were measured against, and what was found.
 
 ## Status
 
-Phase 1a is built and tested at the simulator level: the protocol composes, and the privacy
-properties hold at the state level. It has **not** been run against a devnet, so proof
-generation and transaction submission are unproven. Treat it accordingly.
+Phase 1a is built and tested **at the simulator level**: the protocol composes, and the
+privacy properties hold at the state level — 229 tests, including the forgery each invariant
+exists to prevent.
+
+It has **not** been run against a devnet. Deployment is blocked upstream: the released client
+stack requires `compact-runtime` 0.16.0, this contract is compiled against 0.19.0, and the
+older compiler that emits 0.16.0 has no in-circuit Schnorr — which is the trust anchor of the
+design. The [full analysis](docs/verification/2026-08-30-devnet-blocker.md) records what was
+tried and the one command that says when to re-check.
+
+So: the protocol logic is exercised and the privacy properties are asserted, but proof
+generation and transaction submission are not yet demonstrated. Both matter, and only one of
+them is done.
 
 ## Contributing
 

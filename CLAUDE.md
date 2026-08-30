@@ -35,6 +35,12 @@ pnpm install
 pnpm -r test
 ```
 
+**The `@nokto-network/*` packages are NOT published to npm, and each carries
+`"private": true` to stop an accidental `npm publish`.** Remove that field only
+when publishing is actually intended — the names are unclaimed, and a 0.0.0
+alpha squatting them would be worse than nothing. Nothing in this repository
+publishes automatically; there is no CI.
+
 **Not yet done:** the devnet level of the vertical slice, and it is **blocked upstream** —
 the released client stack wants `compact-runtime` 0.16.0 while our contract is compiled
 against 0.19.0, and the older compiler that emits 0.16.0 has no in-circuit Schnorr. See
