@@ -677,10 +677,14 @@ git commit -m "feat(contracts): add domain-separated derived identity"
 - Test: `contracts/test/issuer-registry.test.ts`
 
 **Interfaces:**
-- Consumes: `deriveIdentity` (Task 4).
-- Produces: circuits `registerIssuer(keyX, keyY, tier)`, `revokeIssuer(keyId)`; ledger `issuers`, `admin`.
+- Consumes: `deriveIdentity` (Task 4), `AssuranceTier` (Task 2).
+- Produces: circuits `registerIssuer(keyX, keyY, tier)`, `revokeIssuer(keyId)`, pure `issuerKeyId(keyX, keyY)`; ledger `issuers`, `admin`.
 
-- [ ] **Step 1: Write the failing test**
+**Registration is create-only, and revocation is permanent.** `registerIssuer` must refuse a key it already knows. Without that, calling it again silently overwrites a revoked record — reinstating a revoked issuer, possibly at a *stronger* tier, with no distinct operation to audit. A key is normally revoked because it was compromised, and a compromised key should never become trusted again: an issuer recovering from one registers a fresh key, which is its own auditable event. There is deliberately no reinstate circuit.
+
+**Use the test simulator, not raw contexts.** `contracts/test/support/sim.ts` wraps the runtime. Circuits are **async** in `compact-runtime` 0.19 and `createCircuitContext` takes **eleven** arguments — an earlier draft of this plan showed a four-argument synchronous call, which does not exist. `sim.attempt()` calls a circuit without persisting state, so a rejection test can also assert that nothing changed.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/issuer-registry.test.ts
@@ -719,12 +723,12 @@ describe('issuer registry', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/issuer-registry.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the contract**
+- [x] **Step 3: Implement the contract**
 
 ```compact
 // contracts/issuer-registry/issuer-registry.compact
@@ -789,7 +793,7 @@ export const witnesses = {
 };
 ```
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/issuer-registry/issuer-registry.compact contracts/managed/issuer-registry
@@ -798,7 +802,7 @@ pnpm vitest run contracts/test/issuer-registry.test.ts
 
 Expected: PASS, 3 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add contracts/issuer-registry/ contracts/test/issuer-registry.test.ts

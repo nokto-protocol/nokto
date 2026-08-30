@@ -18,5 +18,8 @@ compile() {
 echo "modules:"
 compile lib/identity.compact identity
 
+echo "contracts:"
+compile issuer-registry/issuer-registry.compact issuer-registry
+
 echo "test harnesses:"
 compile test/harness/identity-harness.compact identity-harness
