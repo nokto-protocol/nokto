@@ -2027,15 +2027,22 @@ cross-references. This is the contract that makes selective disclosure a
 permission the holder issues rather than a capability they happen to hold.
 
 **Files:**
-- Create: `contracts/consent/consent.compact`, `contracts/consent/witnesses.ts`
+- Create: `contracts/parts/consent.compact` (included by `account.compact`)
 - Test: `contracts/test/consent.test.ts`
 
 **Interfaces:**
 - Consumes: `deriveIdentity` (Task 4), `DisclosureGrant` and `PREDICATE` (Task 2).
-- Produces: circuits `grantDisclosure(...)`, `revokeGrant(...)`, `requireActiveGrant(...)`;
-  ledger `grants`, `revokedGrants`.
+- Produces: circuits `grantDisclosure(verifierId, predicateId, paramsHash, validUntil)`, `revokeGrant(...)`, `requireActiveGrant(principalId, verifierId, predicateId, paramsHash, now)`, pure `grantId(...)`; ledger `grants`, `revokedGrants`.
 
-- [ ] **Step 1: Write the failing test**
+**`principalId` is derived from the caller and is never a parameter of `grantDisclosure`.** That single signature choice is the whole guarantee: there is no route by which a partner's request becomes a permission, because the circuit will only ever mint a grant for whoever holds the secret. Test it by having one holder grant everything they can and confirming none of it covers another.
+
+**`paramsHash` binds the grant to specific predicate ARGUMENTS, not to a predicate kind.** Without it, permission to prove "income over £1,000" would silently also permit "income over £1,000,000" — a materially different disclosure the holder never agreed to.
+
+**Revocation is final for that exact scope.** `grantDisclosure` must refuse an id in `revokedGrants`; otherwise revocation is reversible by whoever asked for the grant in the first place. A holder who changes their mind issues a grant with *different* parameters, which is a visibly different permission. Test both: re-granting the same scope fails, re-granting a different scope succeeds.
+
+**`requireActiveGrant` asserts separately** — revoked, missing, expired — so a verifier learns *why* a disclosure was refused rather than seeing an opaque failure that looks like a bug.
+
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/consent.test.ts
@@ -2124,12 +2131,12 @@ describe('disclosure grants', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/consent.test.ts`
 Expected: FAIL — managed output does not exist.
 
-- [ ] **Step 3: Implement the contract**
+- [x] **Step 3: Implement the contract**
 
 ```compact
 // contracts/consent/consent.compact
@@ -2193,7 +2200,7 @@ tests distinguish them by arranging which assertion fires first; if that
 proves brittle under the real compiler, split `requireActiveGrant` into
 explicit checks rather than weakening the tests.
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Compile and run the tests**
 
 ```bash
 compact compile contracts/consent/consent.compact contracts/managed/consent
@@ -2202,7 +2209,7 @@ pnpm vitest run contracts/test/consent.test.ts
 
 Expected: PASS, 8 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add contracts/consent/ contracts/test/consent.test.ts

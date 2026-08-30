@@ -1,0 +1,105 @@
+// PART — included into a contract, not compiled on its own.
+//
+// User-issued disclosure grants.
+//
+// Being ABLE to construct a proof is not the same as having PERMITTED one. This
+// part is what makes selective disclosure a permission the holder issues rather
+// than a capability they happen to hold, and every disclosure circuit is gated
+// on it.
+//
+// Three properties, none of them optional:
+//
+//   * A grant id is derived from EVERYTHING it authorizes — principal,
+//     verifier, predicate, and the exact predicate arguments. A grant therefore
+//     cannot be widened after issue: changing any of those yields a different
+//     id, which does not exist. Only a new grant can authorize more.
+//   * Only the holder can issue a grant covering themselves, because the
+//     principal is derived from the caller's secret and never taken as a
+//     parameter. No partner, platform, or admin can create one on their behalf.
+//   * A grant is bounded in time and revocable at any moment.
+
+export ledger grants: Map<Bytes<32>, Uint<64>>;      // grantId -> expiry
+export ledger revokedGrants: Set<Bytes<32>>;
+
+/**
+ * The grant id.
+ *
+ * `paramsHash` binds the grant to specific predicate ARGUMENTS, not merely to a
+ * predicate kind. Without it, permission to prove "income over £1,000" would
+ * silently also permit "income over £1,000,000" — a materially different
+ * disclosure the holder never agreed to.
+ */
+export pure circuit grantId(
+  principalId: Bytes<32>,
+  verifierId: Bytes<32>,
+  predicateId: Uint<8>,
+  paramsHash: Bytes<32>
+): Bytes<32> {
+  return persistentHash<Vector<5, Bytes<32>>>([
+    pad(32, "nokto:grant:v1"),
+    principalId,
+    verifierId,
+    predicateId as Field as Bytes<32>,
+    paramsHash]);
+}
+
+/**
+ * Issue a grant over the CALLER's own account.
+ *
+ * `principalId` is derived, never passed. That is the whole guarantee: there is
+ * no signature by which a platform could turn a partner's request into a
+ * permission, because the circuit will only ever mint a grant for whoever holds
+ * the secret.
+ */
+export circuit grantDisclosure(
+  verifierId: Bytes<32>,
+  predicateId: Uint<8>,
+  paramsHash: Bytes<32>,
+  validUntil: Uint<64>
+): [] {
+  const principalId = identity_deriveIdentity(secretKey());
+  const id = grantId(disclose(principalId), disclose(verifierId),
+                     disclose(predicateId), disclose(paramsHash));
+
+  // Re-granting an id that was revoked would make revocation reversible by
+  // whoever asked for the grant in the first place. Revocation is final for
+  // this exact scope; a holder who changes their mind issues a grant with
+  // different parameters, which is a visibly different permission.
+  assert(!revokedGrants.member(disclose(id)), "grant was revoked");
+
+  grants.insert(disclose(id), disclose(validUntil));
+}
+
+/** Withdraw a grant. Takes effect immediately and cannot be undone. */
+export circuit revokeGrant(
+  verifierId: Bytes<32>,
+  predicateId: Uint<8>,
+  paramsHash: Bytes<32>
+): [] {
+  const principalId = identity_deriveIdentity(secretKey());
+  const id = grantId(disclose(principalId), disclose(verifierId),
+                     disclose(predicateId), disclose(paramsHash));
+  assert(grants.member(disclose(id)), "no such grant");
+  grants.remove(disclose(id));
+  revokedGrants.insert(disclose(id));
+}
+
+/**
+ * The gate every disclosure circuit calls.
+ *
+ * Separate assertions rather than one, so a verifier learns WHY a disclosure
+ * was refused — the alternative is an opaque failure that looks like a bug.
+ */
+export circuit requireActiveGrant(
+  principalId: Bytes<32>,
+  verifierId: Bytes<32>,
+  predicateId: Uint<8>,
+  paramsHash: Bytes<32>,
+  now: Uint<64>
+): [] {
+  const id = grantId(disclose(principalId), disclose(verifierId),
+                     disclose(predicateId), disclose(paramsHash));
+  assert(!revokedGrants.member(disclose(id)), "grant revoked");
+  assert(grants.member(disclose(id)), "no active grant");
+  assert(disclose(now) <= grants.lookup(disclose(id)), "grant expired");
+}
