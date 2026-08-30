@@ -24,6 +24,7 @@
 - **Compact has no mutable locals.** `const` is the only binding form; assignment is legal only to ledger ADT fields. Nothing accumulates in a loop — it is an unrolled chain, generated if long. `fold` is a reserved keyword and cannot name a circuit.
 - **`degradeToTransient` is banned from any signed or committed value.** It silently discards the least-significant byte of a `Bytes<32>`, which would let two identities differing only in their last byte sign the same message. Carry a `Bytes<32>` as two exact 128-bit field elements (`bytes32ToFields`, Task 3), or cast via `X as Bytes<32>`. This one is invisible at compile time and at run time — every signature still verifies.
 - **In-circuit signature verification is `jubjubSchnorrVerify<n>(msg, sig, vk)` from the standard library.** No polyfill. Its message is `Vector<n, Field>`, never bytes. There is no in-circuit key derivation, so issuer verifying keys are derived off-chain and registered as `JubjubPoint`.
+- **Every Compact module needs a test harness.** A module's exports are namespaced and never become contract circuits — a module file compiles to an empty `PureCircuits`. Harnesses live in `contracts/test/harness/` and are never deployed. A path-imported module's name must also equal its filename.
 - **State which Merkle pairing you use.** `insert` pairs with `merkleTreePathRoot` and `findPathForLeaf`; `insertHash` pairs with `merkleTreePathRootNoLeafHash` and `pathForLeaf`. Crossing them **fails silently** — `checkRoot` returns false rather than raising. Depth is `1 < n <= 32`.
 - **pnpm 11 approves build scripts via `allowBuilds: { <pkg>: true }` in `pnpm-workspace.yaml`.** The older `onlyBuiltDependencies` list is ignored, and an unapproved build script makes `pnpm exec` itself fail, not just `pnpm install`.
 - **No disclosure without an active, user-issued grant.** A holder being *able* to construct
@@ -571,14 +572,21 @@ git commit -m "feat(schema): add the canonical field-element signed message"
 
 ### Task 4: `lib/identity.compact` — derived identity
 
+**Two module mechanics that are easy to get wrong, both found by compiling:**
+
+1. **A module's exports never become contract circuits.** A file containing only `module identity { ... }` compiles to a contract with an **empty** `PureCircuits`, so its circuits cannot be called from a test. Every module needs a thin **test harness contract** that imports it and re-exports what the tests exercise. Harnesses live in `contracts/test/harness/` and are never deployed.
+2. **A path-imported module's name must equal its filename.** `import "../lib/identity"` requires `identity.compact` to define `module identity` — `module Identity` fails with `defines module Identity rather than expected module identity`.
+
 **Files:**
+- Create: `contracts/package.json`, `contracts/build.sh` (workspace member, not published)
 - Create: `contracts/lib/identity.compact`
+- Create: `contracts/test/harness/identity-harness.compact`
 - Test: `contracts/test/identity.test.ts`
 
 **Interfaces:**
-- Produces: `deriveIdentity(sk: Bytes<32>): Bytes<32>`.
+- Produces: module `identity`, exporting `deriveIdentity(sk: Bytes<32>): Bytes<32>`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // contracts/test/identity.test.ts
@@ -600,20 +608,26 @@ describe('derived identity', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [x] **Step 2: Run it and confirm it fails**
 
 Run: `pnpm vitest run contracts/test/identity.test.ts`
 Expected: FAIL — `../managed/identity/contract/index.js` does not exist.
 
-- [ ] **Step 3: Implement the module**
+- [x] **Step 3: Implement the module**
 
 ```compact
 // contracts/lib/identity.compact
+pragma language_version >= 0.26;
+
 // Domain-separated identity derivation.
 //
-// ownPublicKey() is NOT used for authorization anywhere in this codebase.
-// It returns a prover-claimed value with no binding to the transaction
-// signer, so any check against it can be satisfied by any caller.
+// ownPublicKey() is NOT used for authorization anywhere in this codebase. It
+// returns a prover-claimed value with no binding to the transaction signer, so
+// any check against it can be satisfied by any caller — they simply supply the
+// value the check expects.
+//
+// The module name must match the filename for `import "../lib/identity"` to
+// resolve it.
 module identity {
   import CompactStandardLibrary;
 
@@ -623,19 +637,34 @@ module identity {
 }
 ```
 
-- [ ] **Step 4: Compile and run the tests**
+- [x] **Step 4: Add the test harness**
 
-```bash
-compact compile contracts/lib/identity.compact contracts/managed/identity
-pnpm vitest run contracts/test/identity.test.ts
+Without this the module's circuits are unreachable from tests.
+
+```compact
+// contracts/test/harness/identity-harness.compact
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+import "../../lib/identity" prefix identity_;
+
+export pure circuit deriveIdentity(sk: Bytes<32>): Bytes<32> {
+  return identity_deriveIdentity(sk);
+}
 ```
 
-Expected: PASS, 2 tests.
-
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Compile and run the tests**
 
 ```bash
-git add contracts/lib/identity.compact contracts/test/identity.test.ts
+./contracts/build.sh
+pnpm --filter @nokto-network/contracts test
+```
+
+Expected: PASS, 5 tests. Beyond determinism and distinctness, assert that **every byte of the secret affects the result** (a derivation ignoring part of the secret would let two holders share an identity, and the vault gates withdrawal on exactly this value) and that the circuit's domain separator **matches `DOMAIN.identity` from the schema**, computed independently — otherwise the two can drift and every identity silently changes.
+
+- [x] **Step 6: Commit**
+
+```bash
+git add contracts/ pnpm-workspace.yaml
 git commit -m "feat(contracts): add domain-separated derived identity"
 ```
 

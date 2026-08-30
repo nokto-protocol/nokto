@@ -1,0 +1,16 @@
+pragma language_version >= 0.26;
+
+// Domain-separated identity derivation.
+//
+// ownPublicKey() is NOT used for authorization anywhere in this codebase. It
+// returns a prover-claimed value with no binding to the transaction signer, so
+// any check against it can be satisfied by any caller — they simply supply the
+// value the check expects. Identity is always a domain-separated hash of a
+// secret held in witness state.
+module identity {
+  import CompactStandardLibrary;
+
+  export pure circuit deriveIdentity(sk: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<2, Bytes<32>>>([pad(32, "nokto:identity:v1"), sk]);
+  }
+}

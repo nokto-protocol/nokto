@@ -1,0 +1,14 @@
+pragma language_version >= 0.26;
+import CompactStandardLibrary;
+
+// TEST HARNESS, not deployed.
+//
+// contracts/lib/identity.compact is a module: its exports are namespaced and
+// never become contract-level circuits, so a module file compiles to a contract
+// with an empty PureCircuits and cannot be exercised directly. This harness
+// imports it and re-exports the circuit so tests can call it.
+import "../../lib/identity" prefix identity_;
+
+export pure circuit deriveIdentity(sk: Bytes<32>): Bytes<32> {
+  return identity_deriveIdentity(sk);
+}

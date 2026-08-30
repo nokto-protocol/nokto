@@ -2,6 +2,7 @@
 # with its own root, and it depends on Midnight packages this workspace does not.
 packages:
   - 'packages/*'
+  - 'contracts'
 
 # pnpm 11 approves build scripts here. The older `onlyBuiltDependencies` list is
 # ignored, and an unapproved build script makes `pnpm exec` itself fail.
