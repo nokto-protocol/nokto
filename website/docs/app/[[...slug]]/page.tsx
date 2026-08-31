@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import matter from 'gray-matter';
 import { MDXRemote } from 'next-mdx-remote/rsc';
+import remarkGfm from 'remark-gfm';
 import { findRepoRoot } from '@nokto-protocol/site-shared';
 
 import { useMDXComponents } from '@/mdx-components';
@@ -12,9 +13,12 @@ interface DocPage {
   slug: string[];
   title: string;
   body: string;
+  /** The file's path relative to the repository root, e.g. "docs/governance/SCOPE.md". */
+  repoRelPath: string;
 }
 
 const CONTENT_ROOT = join(findRepoRoot(), 'website/docs/content');
+const REPO_BLOB = 'https://github.com/nokto-network/nokto/blob/main';
 
 function walkMarkdownFiles(dir: string, base: string[] = []): { slug: string[]; filePath: string }[] {
   const found: { slug: string[]; filePath: string }[] = [];
@@ -52,24 +56,89 @@ function loadPages(): Map<string, DocPage> {
     const frontmatterTitle = typeof data.title === 'string' ? data.title.trim() : '';
     const title = frontmatterTitle || firstHeading(content);
 
+    const relFromContent = filePath.slice(CONTENT_ROOT.length + 1);
+
     // A file with neither a frontmatter title nor a `# ` heading is a build
     // error, not an untitled page — an untitled page in a documentation site
     // is a page nobody can find.
     if (!title) {
-      const rel = filePath.slice(CONTENT_ROOT.length + 1);
       throw new Error(
-        `content/${rel}: no frontmatter "title" and no "# " heading — refusing to ` +
-          'publish an untitled page.',
+        `content/${relFromContent}: no frontmatter "title" and no "# " heading — refusing ` +
+          'to publish an untitled page.',
       );
     }
 
-    pages.set(slug.join('/'), { slug, title, body: content });
+    // content/ mirrors docs/ one-for-one (the collector copies each allowed
+    // docs/<subtree> straight into content/<subtree>), so the original
+    // repository path is always "docs/" plus the path within content/. This
+    // is what lets relative markdown links be resolved against the real
+    // repository layout instead of the generated one.
+    const repoRelPath = `docs/${relFromContent}`;
+
+    pages.set(slug.join('/'), { slug, title, body: content, repoRelPath });
   }
 
   return pages;
 }
 
 const PAGES = loadPages();
+
+const PAGES_BY_REPO_PATH = new Map(
+  Array.from(PAGES.values(), (page) => [page.repoRelPath, page.slug] as const),
+);
+
+/**
+ * Rewrites a relative markdown link found in `fromRepoRelPath` to something
+ * that resolves on the published site.
+ *
+ * A link like `../../CONTRIBUTING.md` is correct in the repository, where
+ * that file exists next to `docs/`. It is not correct here: the docs site
+ * only ever publishes the collected subtrees, so a relative `.md` link
+ * pointing outside them resolves to nothing — a 404 inside our own
+ * documentation, worse than a missing page because the reader assumes they
+ * misread something.
+ *
+ * Two cases, both resolved against the file's real repository location:
+ * - the target is itself a collected page (e.g. a sibling NIP) → rewritten
+ *   to that page's site route.
+ * - anything else (repository-root files like CONTRIBUTING.md, GOVERNANCE.md,
+ *   LICENSE — none of which are collected) → rewritten to its canonical
+ *   location on GitHub.
+ *
+ * Absolute URLs, in-page anchors, and mailto/tel links are left untouched.
+ */
+function resolveHref(href: string, fromRepoRelPath: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//') || href.startsWith('#')) {
+    return href;
+  }
+
+  const [pathPart, hash] = href.split('#');
+  if (!pathPart) return href;
+
+  const resolved = posix.normalize(posix.join(posix.dirname(fromRepoRelPath), pathPart));
+  const slug = PAGES_BY_REPO_PATH.get(resolved);
+  const target = slug ? `/${slug.join('/')}/` : `${REPO_BLOB}/${resolved}`;
+
+  return hash ? `${target}#${hash}` : target;
+}
+
+/** Minimal hast walk — rewriting `<a href>` is the only transform needed. */
+function rewriteLinks(node: unknown, fromRepoRelPath: string): void {
+  if (!node || typeof node !== 'object') return;
+  const el = node as { type?: string; tagName?: string; properties?: Record<string, unknown>; children?: unknown[] };
+
+  if (el.type === 'element' && el.tagName === 'a' && typeof el.properties?.href === 'string') {
+    el.properties.href = resolveHref(el.properties.href, fromRepoRelPath);
+  }
+
+  if (Array.isArray(el.children)) {
+    for (const child of el.children) rewriteLinks(child, fromRepoRelPath);
+  }
+}
+
+function rehypeResolveDocLinks(fromRepoRelPath: string) {
+  return (tree: unknown) => rewriteLinks(tree, fromRepoRelPath);
+}
 
 // Only pages produced by the collector are ever routable — output: 'export'
 // has no server to fall back to for anything else.
@@ -101,7 +170,16 @@ export default async function DocPage({ params }: { params: Promise<{ slug?: str
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
-      <MDXRemote source={page.body} components={useMDXComponents({})} />
+      <MDXRemote
+        source={page.body}
+        components={useMDXComponents({})}
+        options={{
+          mdxOptions: {
+            remarkPlugins: [remarkGfm],
+            rehypePlugins: [[rehypeResolveDocLinks, page.repoRelPath]],
+          },
+        }}
+      />
     </div>
   );
 }
