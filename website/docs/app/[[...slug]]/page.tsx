@@ -29,8 +29,8 @@ interface DocPage {
 }
 
 const CONTENT_ROOT = join(findRepoRoot(), 'website/docs/content');
-const REPO_BLOB = 'https://github.com/nokto-network/nokto/blob/main';
-const REPO_RAW = 'https://raw.githubusercontent.com/nokto-network/nokto/main';
+const REPO_BLOB = 'https://github.com/nokto-protocol/nokto/blob/main';
+const REPO_RAW = 'https://raw.githubusercontent.com/nokto-protocol/nokto/main';
 
 /**
  * The docs site's own landing page (pageKey "site/index") is the one page

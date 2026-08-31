@@ -4,7 +4,7 @@ import {
   CompactTypeVector,
   persistentHash,
 } from '@midnight-ntwrk/compact-runtime';
-import { DOMAIN } from '@nokto-network/schema';
+import { DOMAIN } from '@nokto-protocol/schema';
 import { pureCircuits } from '../managed/identity-harness/contract/index.js';
 
 const key = (n: number) => {

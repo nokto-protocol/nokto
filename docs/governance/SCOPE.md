@@ -16,8 +16,8 @@ verify a claim, or when a third-party integrator or plugin author needs it to bu
 ## The guarantee behind the last sentence
 
 Nokto Platform maintains this protocol and builds a commercial product on it. That
-product resolves `@nokto-network/schema`, `@nokto-network/sdk`, and
-`@nokto-network/plugin-kit` **from the public npm registry at pinned versions** —
+product resolves `@nokto-protocol/schema`, `@nokto-protocol/sdk`, and
+`@nokto-protocol/plugin-kit` **from the public npm registry at pinned versions** —
 the same packages, the same versions, resolved the same way you would resolve
 them. Never by relative path, git dependency, or submodule.
 

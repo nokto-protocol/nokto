@@ -7,7 +7,7 @@
 > This is early, unaudited, in-progress work, published so it can be read and
 > discussed. It is **not** ready to be depended on.
 >
-> - **Not on npm.** The `@nokto-network/*` packages are not published. The code
+> - **Not on npm.** The `@nokto-protocol/*` packages are not published. The code
 >   samples below show the intended shape of the interfaces, not something you
 >   can `npm install` today. Build from source if you want to run it.
 > - **Never run against a real network.** Proof generation and transaction
@@ -56,16 +56,16 @@ Corporate capital structure is not a subsystem here; it is a weight on an edge.
 
 | Package | For |
 |---|---|
-| [`@nokto-network/schema`](packages/schema) | Types, constants, and conformance vectors. Zero runtime dependencies. |
-| [`@nokto-network/sdk`](packages/sdk) | `prepare → prove → submit`, and `@nokto-network/sdk/verify` on its own. |
-| [`@nokto-network/plugin-kit`](packages/plugin-kit) | Build a verifier or an issuer adapter. |
+| [`@nokto-protocol/schema`](packages/schema) | Types, constants, and conformance vectors. Zero runtime dependencies. |
+| [`@nokto-protocol/sdk`](packages/sdk) | `prepare → prove → submit`, and `@nokto-protocol/sdk/verify` on its own. |
+| [`@nokto-protocol/plugin-kit`](packages/plugin-kit) | Build a verifier or an issuer adapter. |
 
 ## Verifying a disclosure
 
 A verifier needs one import. Not the SDK, not a Midnight client, not us.
 
 ```ts
-import { verifyDisclosure } from '@nokto-network/sdk/verify';
+import { verifyDisclosure } from '@nokto-protocol/sdk/verify';
 
 const result = await verifyDisclosure(
   proof,
@@ -92,7 +92,7 @@ looks like success.
 ## Writing a verifier
 
 ```ts
-import { defineVerifier } from '@nokto-network/plugin-kit';
+import { defineVerifier } from '@nokto-protocol/plugin-kit';
 
 const lender = defineVerifier({
   name: 'my-lender',
@@ -121,7 +121,7 @@ challenge is what makes a proof answer *this* request rather than an earlier one
 ## Writing an issuer adapter
 
 ```ts
-import { defineIssuerAdapter } from '@nokto-network/plugin-kit';
+import { defineIssuerAdapter } from '@nokto-protocol/plugin-kit';
 
 const adapter = defineIssuerAdapter<Payout>({
   name: 'my-rail',

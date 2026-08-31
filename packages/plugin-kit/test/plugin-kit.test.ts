@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AssuranceTier, PROTOCOL } from '@nokto-network/schema';
-import type { DisclosureProof } from '@nokto-network/sdk/verify';
+import { AssuranceTier, PROTOCOL } from '@nokto-protocol/schema';
+import type { DisclosureProof } from '@nokto-protocol/sdk/verify';
 import { defineIssuerAdapter, defineVerifier } from '../src/index.js';
 
 const hex = (b: number) => b.toString(16).padStart(2, '0').repeat(32);

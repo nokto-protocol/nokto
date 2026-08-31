@@ -7,7 +7,7 @@ builds a commercial product on it — on the same terms as anyone else.**
 
 Nokto Platform is the steward. It holds commit rights, reviews and merges pull
 requests, decides proposals, and is accountable for releases. It also builds a
-commercial product on this protocol, and that product resolves `@nokto-network/*`
+commercial product on this protocol, and that product resolves `@nokto-protocol/*`
 from the public npm registry at pinned versions, exactly as any integrator does —
 a commitment while nothing is published, and verifiable by anyone once it is.
 [SCOPE.md](docs/governance/SCOPE.md) explains why that constraint is the one that
@@ -36,7 +36,7 @@ was right.
 
 ## Releases
 
-Maintainers cut releases and publish the `@nokto-network/*` packages. Nothing
+Maintainers cut releases and publish the `@nokto-protocol/*` packages. Nothing
 publishes automatically.
 
 The protocol is pre-1.0 and unaudited. Interfaces will change, including the signed

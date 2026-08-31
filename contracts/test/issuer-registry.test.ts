@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AssuranceTier } from '@nokto-network/schema';
+import { AssuranceTier } from '@nokto-protocol/schema';
 import { Contract, ledger, pureCircuits } from '../managed/issuer-registry/contract/index.js';
 import { Sim } from './support/sim.js';
 

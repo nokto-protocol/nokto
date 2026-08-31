@@ -33,7 +33,7 @@ is reduced.
 
 The eleven-slot layout is defined in two places that must never disagree:
 `buildClaimMessage` in the Compact contract's message module, and
-`encodeSignedMessage` in `@nokto-network/schema`. A conformance test asserts
+`encodeSignedMessage` in `@nokto-protocol/schema`. A conformance test asserts
 the two agree slot for slot. If they ever diverged, an issuer would sign one
 message while the circuit verified another — every claim would fail, or,
 worse, the wrong claim would succeed.

@@ -4,7 +4,7 @@ Composable, privacy-preserving receiving accounts on [Midnight](https://midnight
 
 > **Alpha — do not use this for anything real.** This is early, unaudited,
 > in-progress work, published so it can be read and discussed. The
-> `@nokto-network/*` packages are not published to npm; every code sample on
+> `@nokto-protocol/*` packages are not published to npm; every code sample on
 > this site shows the intended shape of the interfaces, and the only way to
 > run any of it today is to
 > [build from source](start-here/build-from-source.md). Proof generation and
@@ -39,7 +39,7 @@ boundary between the protocol and anything built above it.
   tiers, and disclosure and consent: the vocabulary the rest of the site
   assumes.
 - **[Guides](guides/write-a-verifier.md)** — write a verifier or an issuer
-  adapter against `@nokto-network/plugin-kit`.
+  adapter against `@nokto-protocol/plugin-kit`.
 - **[Reference](reference/operations.md)** — the five operations, the
   predicate registry, the signed message layout, and the ten invariants
   (eight enforced in-circuit, two by process).

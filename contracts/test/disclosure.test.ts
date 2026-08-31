@@ -5,7 +5,7 @@ import {
   PROTOCOL,
   PredicateType,
   type SignedIncomeMessage,
-} from '@nokto-network/schema';
+} from '@nokto-protocol/schema';
 import { Contract, ledger, pureCircuits } from '../managed/account/contract/index.js';
 import { pureCircuits as identityPure } from '../managed/identity-harness/contract/index.js';
 import { Sim } from './support/sim.js';

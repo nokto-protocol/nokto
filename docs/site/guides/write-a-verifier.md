@@ -1,11 +1,11 @@
 # Write a verifier
 
-`@nokto-network/plugin-kit` builds the request/response shape around
+`@nokto-protocol/plugin-kit` builds the request/response shape around
 [`verifyDisclosure`](../start-here/verify-a-disclosure.md) so a verifier
 does not have to hand-roll challenge tracking and error messages.
 
 ```ts
-import { defineVerifier } from '@nokto-network/plugin-kit';
+import { defineVerifier } from '@nokto-protocol/plugin-kit';
 
 const lender = defineVerifier({
   name: 'my-lender',

@@ -26,7 +26,7 @@ the midnight-tooling devnet skill.
 ## Fund a deployer
 
 ```bash
-pnpm --filter @nokto-network/e2e setup
+pnpm --filter @nokto-protocol/e2e setup
 ```
 
 Derives a fresh wallet, funds it with 10,000 NIGHT from the dev-preset genesis

@@ -9,14 +9,14 @@ export function Footer() {
           Apache-2.0 ·{" "}
           <a
             className={linkClasses}
-            href="https://github.com/nokto-network/nokto/blob/main/LICENSE"
+            href="https://github.com/nokto-protocol/nokto/blob/main/LICENSE"
           >
             LICENSE
           </a>{" "}
           ·{" "}
           <a
             className={linkClasses}
-            href="https://github.com/nokto-network/nokto/blob/main/SECURITY.md"
+            href="https://github.com/nokto-protocol/nokto/blob/main/SECURITY.md"
           >
             SECURITY.md
           </a>

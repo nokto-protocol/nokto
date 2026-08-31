@@ -13,7 +13,7 @@ const ADMIN = sk(90);
 
 async function main() {
   const seedHex = process.env.DEPLOYER_SEED;
-  if (!seedHex) throw new Error('set DEPLOYER_SEED (see: pnpm --filter @nokto-network/e2e setup)');
+  if (!seedHex) throw new Error('set DEPLOYER_SEED (see: pnpm --filter @nokto-protocol/e2e setup)');
 
   const keys = buildKeysFromSeed(Uint8Array.from(Buffer.from(seedHex, 'hex')));
   const wallet = await initWallet(buildConfiguration(300_000_000_000_000n), keys);

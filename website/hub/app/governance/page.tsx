@@ -10,7 +10,7 @@ export const metadata = {
     "How Nokto is maintained and how proposals to its consensus surface are decided, read from the repository's own governance documents.",
 };
 
-const REPO_BLOB = "https://github.com/nokto-network/nokto/blob/main";
+const REPO_BLOB = "https://github.com/nokto-protocol/nokto/blob/main";
 
 const linkClasses =
   "rounded-sm underline underline-offset-4 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
@@ -163,7 +163,7 @@ export default function Governance() {
         <li>
           <a
             className={linkClasses}
-            href="https://github.com/nokto-network/nokto/discussions"
+            href="https://github.com/nokto-protocol/nokto/discussions"
             target="_blank"
             rel="noopener noreferrer"
           >

@@ -19,7 +19,7 @@ Only for the **consensus surface** — the six things an integrator pins against
 3. Assurance tier or binding scheme semantics
 4. Any of the ten invariants
 5. Contract ledger state layout
-6. `@nokto-network/schema` conformance vectors
+6. `@nokto-protocol/schema` conformance vectors
 
 **Everything else is an ordinary pull request.** Bug fixes, documentation, tests,
 issuer adapters, verifier plugins, examples, performance work, and SDK ergonomics

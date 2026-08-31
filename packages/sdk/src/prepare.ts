@@ -5,7 +5,7 @@ import {
   type AssuranceTier,
   type DisclosurePredicate,
   type SignedIncomeMessage,
-} from '@nokto-network/schema';
+} from '@nokto-protocol/schema';
 import type { UnprovenOperation } from './types.js';
 
 const hex32 = (h: string, what: string): string => {

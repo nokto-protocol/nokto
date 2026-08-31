@@ -22,7 +22,7 @@ const PRIMARY_LINKS = [
 
 const EXTERNAL_LINKS = [
   { href: "https://docs.noktoprotocol.org", label: "Docs" },
-  { href: "https://github.com/nokto-network/nokto", label: "GitHub" },
+  { href: "https://github.com/nokto-protocol/nokto", label: "GitHub" },
 ] as const;
 
 const linkClasses =

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { VECTORS, bytes32ToFields, encodeSignedMessage } from '@nokto-network/schema';
+import { VECTORS, bytes32ToFields, encodeSignedMessage } from '@nokto-protocol/schema';
 import { pureCircuits } from '../managed/message-harness/contract/index.js';
 
-// The circuit and @nokto-network/schema must produce byte-identical messages.
+// The circuit and @nokto-protocol/schema must produce byte-identical messages.
 // If they diverge, issuers sign one message and the circuit verifies another —
 // every claim fails, or the wrong claim succeeds.
 

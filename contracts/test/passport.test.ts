@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BindingScheme, HolderType, IMPLEMENTED_BINDING_SCHEMES } from '@nokto-network/schema';
+import { BindingScheme, HolderType, IMPLEMENTED_BINDING_SCHEMES } from '@nokto-protocol/schema';
 import { Contract, ledger, pureCircuits } from '../managed/passport/contract/index.js';
 import { pureCircuits as subjectPure } from '../managed/subject-harness/contract/index.js';
 import { pureCircuits as identityPure } from '../managed/identity-harness/contract/index.js';

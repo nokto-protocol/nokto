@@ -22,7 +22,7 @@ export default function Status() {
         <li className="leading-relaxed text-foreground">
           <strong className="font-semibold">Not published.</strong> The{" "}
           <code className="rounded-sm bg-secondary px-1.5 py-0.5 font-mono text-sm">
-            @nokto-network/*
+            @nokto-protocol/*
           </code>{" "}
           packages are not on npm. Building from source is the only way to run it today.
         </li>

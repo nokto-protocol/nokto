@@ -11,7 +11,7 @@ import {
   jubjubSchnorrSign,
   jubjubSchnorrVerifyingKey,
 } from '@midnight-ntwrk/compact-runtime';
-import { encodeSignedMessage, type SignedIncomeMessage } from '@nokto-network/schema';
+import { encodeSignedMessage, type SignedIncomeMessage } from '@nokto-protocol/schema';
 
 const MSG_TYPE = new CompactTypeVector(11, CompactTypeField);
 

@@ -18,7 +18,7 @@ afterwards.
 
 ## Scope
 
-This repository: the Compact contracts and circuits, the `@nokto-network/*`
+This repository: the Compact contracts and circuits, the `@nokto-protocol/*`
 packages, and the conformance vectors. Cryptographic breaks, invariant bypasses,
 disclosure leaks, and anything that lets a party prove a statement it should not be
 able to prove are the findings that matter most.

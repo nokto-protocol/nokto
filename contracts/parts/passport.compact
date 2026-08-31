@@ -26,7 +26,7 @@
 export ledger bindings: Map<Bytes<32>, subject_Binding>;
 export ledger passports: HistoricMerkleTree<20, Bytes<32>>;
 
-/** Holder types, mirroring HolderType in @nokto-network/schema. */
+/** Holder types, mirroring HolderType in @nokto-protocol/schema. */
 export pure circuit isKnownHolderType(t: Uint<8>): Boolean {
   return t <= 2;   // 0 person, 1 company, 2 agent
 }

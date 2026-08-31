@@ -25,7 +25,7 @@ export function DocsHeader() {
         </a>
 
         <a
-          href="https://github.com/nokto-network/nokto"
+          href="https://github.com/nokto-protocol/nokto"
           target="_blank"
           rel="noopener noreferrer"
           className={linkClasses}

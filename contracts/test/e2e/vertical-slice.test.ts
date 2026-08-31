@@ -6,9 +6,9 @@ import {
   PROTOCOL,
   PredicateType,
   type SignedIncomeMessage,
-} from '@nokto-network/schema';
-import { defineIssuerAdapter, defineVerifier } from '@nokto-network/plugin-kit';
-import type { DisclosureProof } from '@nokto-network/sdk/verify';
+} from '@nokto-protocol/schema';
+import { defineIssuerAdapter, defineVerifier } from '@nokto-protocol/plugin-kit';
+import type { DisclosureProof } from '@nokto-protocol/sdk/verify';
 import { Contract, ledger, pureCircuits } from '../../managed/account/contract/index.js';
 import { pureCircuits as identityPure } from '../../managed/identity-harness/contract/index.js';
 import { Sim } from '../support/sim.js';
@@ -53,7 +53,7 @@ interface Payout {
 
 // The slice runs through the PUBLIC surfaces a third party would use: an issuer
 // adapter built with the plugin kit, and a verifier that checks the result with
-// nothing but @nokto-network/sdk/verify.
+// nothing but @nokto-protocol/sdk/verify.
 const adapter = defineIssuerAdapter<Payout>({
   name: 'reference-processor',
   tier: AssuranceTier.IssuerAttested,

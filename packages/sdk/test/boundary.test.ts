@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-// A verifier is not an integrator. `@nokto-network/sdk/verify` must stay
+// A verifier is not an integrator. `@nokto-protocol/sdk/verify` must stay
 // importable on its own: if checking a proof ever requires the machinery for
 // producing one, the trust model has broken and the boundary is in the wrong
 // place. That is a structural property, so it is tested structurally — a
@@ -17,7 +17,7 @@ const importsOf = (code: string) =>
 
 describe('the verify boundary', () => {
   it('verify.ts imports nothing at all', () => {
-    // Not even @nokto-network/schema: a verifier should be able to depend on
+    // Not even @nokto-protocol/schema: a verifier should be able to depend on
     // this module without inheriting our release cadence.
     expect(importsOf(read('verify.ts'))).toEqual([]);
   });
@@ -39,7 +39,7 @@ describe('the verify boundary', () => {
   it('the SDK depends only on the schema at runtime', () => {
     // Anything else would be inherited by every integrator.
     const pkg = JSON.parse(read('../package.json'));
-    expect(Object.keys(pkg.dependencies)).toEqual(['@nokto-network/schema']);
+    expect(Object.keys(pkg.dependencies)).toEqual(['@nokto-protocol/schema']);
   });
 
   it('no source file uses Node-only globals', () => {

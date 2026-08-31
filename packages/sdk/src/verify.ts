@@ -2,7 +2,7 @@
  * Standalone disclosure verification.
  *
  * A verifier is not an integrator. This module is importable on its own
- * (`@nokto-network/sdk/verify`) and pulls in nothing from the rest of the SDK —
+ * (`@nokto-protocol/sdk/verify`) and pulls in nothing from the rest of the SDK —
  * no prepare, no prove, no submit, no Midnight client. If checking a proof ever
  * requires the machinery for producing one, the trust model has broken and the
  * boundary is in the wrong place.

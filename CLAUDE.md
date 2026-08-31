@@ -4,7 +4,7 @@ Guidance for Claude Code working in this repository.
 
 ## What This Is
 
-**`nokto-network/nokto` — the Nokto protocol, public and Apache-2.0 licensed.**
+**`nokto-protocol/nokto` — the Nokto protocol, public and Apache-2.0 licensed.**
 
 Nokto is a Banking-as-a-Service kit on the **Midnight** blockchain (privacy-preserving L1 by
 IOG; contracts in **Compact**). It upgrades receiving accounts — a person's own Stripe
@@ -12,7 +12,7 @@ account, a rideshare or delivery platform, a marketplace, an agent earning on so
 behalf — into open finance wallets that are composable, provable, and private.
 
 This repository holds the parts anyone may read, run, verify, or build against: the Compact
-contracts and ZK circuits, the `@nokto-network/*` packages, examples, and docs.
+contracts and ZK circuits, the `@nokto-protocol/*` packages, examples, and docs.
 
 ## Current State
 
@@ -21,7 +21,7 @@ Phase 1a is built and tested at the simulator level. Assume these exist:
 | Path | What |
 |---|---|
 | `packages/schema` | Types, constants, conformance vectors. **Zero runtime dependencies**, enforced by test. |
-| `packages/sdk` | `prepare → prove → submit`, and `@nokto-network/sdk/verify` as a standalone entry point. |
+| `packages/sdk` | `prepare → prove → submit`, and `@nokto-protocol/sdk/verify` as a standalone entry point. |
 | `packages/plugin-kit` | `defineVerifier`, `defineIssuerAdapter`. |
 | `contracts/lib/*.compact` | Modules: `identity`, `subject`, `message`. |
 | `contracts/parts/*.compact` | Include fragments: `issuers`, `passport`, `income`, `aggregate`, `vault`, `composition`, `entitlement`, `consent`, `disclosure`. |
@@ -35,7 +35,7 @@ pnpm install
 pnpm -r test
 ```
 
-**The `@nokto-network/*` packages are NOT published to npm, and each carries
+**The `@nokto-protocol/*` packages are NOT published to npm, and each carries
 `"private": true` to stop an accidental `npm publish`.** Remove that field only
 when publishing is actually intended — the names are unclaimed, and a 0.0.0
 alpha squatting them would be worse than nothing. Nothing in this repository
@@ -56,7 +56,7 @@ came from whenever reporting one.
 This repository is the protocol: the on-chain mechanism and the interfaces to it.
 Compliance orchestration, payment rails, underwriting, and operator consoles are not part
 of it — they are built above it, by whoever needs them. The maintainer's own product
-resolves `@nokto-network/*` from the registry at pinned versions, exactly as any
+resolves `@nokto-protocol/*` from the registry at pinned versions, exactly as any
 integrator does — a commitment today, since nothing is published yet, and checkable
 by anyone from the first published version. See [SCOPE.md](docs/governance/SCOPE.md).
 
@@ -134,7 +134,7 @@ the two unenforced entries as though the circuits guarantee them.
    `contracts/parts/entitlement.compact`.
 
    This entry earns its place by being the one that is *not* true yet.
-   `PROTOCOL.MAX_FANIN` is exported from `@nokto-network/schema`, so an integrator can read
+   `PROTOCOL.MAX_FANIN` is exported from `@nokto-protocol/schema`, so an integrator can read
    it and reasonably design against a limit that does not exist. Until the batched fold
    ships, do not describe fan-in as bounded — in docs, in the website, or to a
    counterparty.

@@ -127,7 +127,7 @@ const t1 = t0 > c1.tier ? t0 : c1.tier;
 ```
 
 This is why `spikes/verify/gen-fold.py` exists. It has a real consequence: `MAX_FANIN`
-is baked into contract source, not read from `@nokto-network/schema`. Changing it
+is baked into contract source, not read from `@nokto-protocol/schema`. Changing it
 means regenerating and redeploying the contract, not editing a constant.
 
 Also found: **`fold` is a reserved keyword.** `export circuit fold()` is a parse
@@ -342,7 +342,7 @@ proof. Every task that touches a Merkle tree must state which pair it uses.
    guess; 16 is measured, and costs the same to prove.
 5. **Task 9's fold cannot be written as a loop.** It is an unrolled chain, and
    `MAX_FANIN` lives in generated contract source rather than in
-   `@nokto-network/schema`. The schema constant becomes documentation of what the
+   `@nokto-protocol/schema`. The schema constant becomes documentation of what the
    deployed contract was generated with, and a test must assert the two agree.
    Task 9 also inherits the generator (`spikes/verify/gen-fold.py` is the
    throwaway ancestor of a real build step) and must not name a circuit `fold`.

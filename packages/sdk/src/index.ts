@@ -19,7 +19,7 @@ export { prove } from './prove.js';
 export { submit } from './submit.js';
 
 // Also re-exported here for convenience. A verifier should prefer
-// `@nokto-network/sdk/verify`, which pulls in none of the above.
+// `@nokto-protocol/sdk/verify`, which pulls in none of the above.
 export { verifyDisclosure } from './verify.js';
 export type {
   DisclosureClaim,

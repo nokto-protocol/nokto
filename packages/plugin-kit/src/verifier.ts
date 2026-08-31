@@ -4,8 +4,8 @@ import {
   type Expectation,
   type ProofChecker,
   type VerifyFailure,
-} from '@nokto-network/sdk/verify';
-import type { AssuranceTier } from '@nokto-network/schema';
+} from '@nokto-protocol/sdk/verify';
+import type { AssuranceTier } from '@nokto-protocol/schema';
 
 /**
  * What a verifier will ask about. These are exactly the arguments a grant is

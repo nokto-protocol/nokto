@@ -3,7 +3,7 @@
 A verifier needs one import. Not the SDK, not a Midnight client, not us.
 
 ```ts
-import { verifyDisclosure } from '@nokto-network/sdk/verify';
+import { verifyDisclosure } from '@nokto-protocol/sdk/verify';
 
 const result = await verifyDisclosure(
   proof,

@@ -23,14 +23,14 @@ importers:
       '@midnight-ntwrk/compact-runtime':
         specifier: 0.19.0
         version: 0.19.0
-      '@nokto-network/schema':
+      '@nokto-protocol/schema':
         specifier: workspace:*
         version: link:../packages/schema
     devDependencies:
-      '@nokto-network/plugin-kit':
+      '@nokto-protocol/plugin-kit':
         specifier: workspace:*
         version: link:../packages/plugin-kit
-      '@nokto-network/sdk':
+      '@nokto-protocol/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
 
@@ -84,13 +84,13 @@ importers:
       '@midnight-ntwrk/wallet-sdk-unshielded-wallet':
         specifier: 3.1.0
         version: 3.1.0(ws@8.21.3)
-      '@nokto-network/plugin-kit':
+      '@nokto-protocol/plugin-kit':
         specifier: workspace:*
         version: link:../packages/plugin-kit
-      '@nokto-network/schema':
+      '@nokto-protocol/schema':
         specifier: workspace:*
         version: link:../packages/schema
-      '@nokto-network/sdk':
+      '@nokto-protocol/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
       rxjs:
@@ -109,10 +109,10 @@ importers:
 
   packages/plugin-kit:
     dependencies:
-      '@nokto-network/schema':
+      '@nokto-protocol/schema':
         specifier: workspace:*
         version: link:../schema
-      '@nokto-network/sdk':
+      '@nokto-protocol/sdk':
         specifier: workspace:*
         version: link:../sdk
 
@@ -120,7 +120,7 @@ importers:
 
   packages/sdk:
     dependencies:
-      '@nokto-network/schema':
+      '@nokto-protocol/schema':
         specifier: workspace:*
         version: link:../schema
 

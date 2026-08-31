@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AssuranceTier, PredicateType } from '@nokto-network/schema';
+import { AssuranceTier, PredicateType } from '@nokto-protocol/schema';
 import {
   prepareCompose,
   prepareDisclosure,

@@ -29,7 +29,7 @@ an integrator pins against:
 3. Assurance tier or binding scheme semantics
 4. Any of the ten invariants
 5. Contract ledger state layout
-6. `@nokto-network/schema` conformance vectors
+6. `@nokto-protocol/schema` conformance vectors
 
 If your change touches one of those, start at
 [docs/governance/nip/0000-process.md](docs/governance/nip/0000-process.md). If you

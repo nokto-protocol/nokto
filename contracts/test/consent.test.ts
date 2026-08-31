@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PREDICATE, PredicateType } from '@nokto-network/schema';
+import { PREDICATE, PredicateType } from '@nokto-protocol/schema';
 import { Contract, ledger, pureCircuits } from '../managed/account/contract/index.js';
 import { pureCircuits as identityPure } from '../managed/identity-harness/contract/index.js';
 import { Sim } from './support/sim.js';

@@ -22,7 +22,7 @@ pragma language_version >= 0.26;
 module subject {
   import CompactStandardLibrary;
 
-  // Scheme ids mirror BindingScheme in @nokto-network/schema and are
+  // Scheme ids mirror BindingScheme in @nokto-protocol/schema and are
   // APPEND-ONLY. A verifier that pinned a scheme must keep working forever.
   //
   // Compact has no module-level constants, so these are pure circuits. A test

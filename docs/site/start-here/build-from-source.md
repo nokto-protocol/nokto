@@ -1,6 +1,6 @@
 # Building from source
 
-The only way to run Nokto today — the `@nokto-network/*` packages are not
+The only way to run Nokto today — the `@nokto-protocol/*` packages are not
 published to npm, and each carries `"private": true` to stop an accidental
 `npm publish`. Every install instruction on this site means clone and build,
 never install.
@@ -39,9 +39,9 @@ Both matter, and only one of them is done today.
 
 | Package | For |
 |---|---|
-| `@nokto-network/schema` | Types, constants, and conformance vectors. Zero runtime dependencies. |
-| `@nokto-network/sdk` | `prepare → prove → submit`, and `@nokto-network/sdk/verify` on its own. |
-| `@nokto-network/plugin-kit` | Build a verifier or an issuer adapter — see [Guides](../guides/write-a-verifier.md). |
+| `@nokto-protocol/schema` | Types, constants, and conformance vectors. Zero runtime dependencies. |
+| `@nokto-protocol/sdk` | `prepare → prove → submit`, and `@nokto-protocol/sdk/verify` on its own. |
+| `@nokto-protocol/plugin-kit` | Build a verifier or an issuer adapter — see [Guides](../guides/write-a-verifier.md). |
 
 Contributions are welcome — the repository's `CONTRIBUTING.md` has the setup
 and what a good pull request looks like. Changes to the consensus surface —

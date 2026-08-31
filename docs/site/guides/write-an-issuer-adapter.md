@@ -6,7 +6,7 @@ claim, ready to be recorded against a recipient's account — see
 [Operations](../reference/operations.md).
 
 ```ts
-import { defineIssuerAdapter } from '@nokto-network/plugin-kit';
+import { defineIssuerAdapter } from '@nokto-protocol/plugin-kit';
 
 const adapter = defineIssuerAdapter<Payout>({
   name: 'my-rail',

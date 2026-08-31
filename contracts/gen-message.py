@@ -28,7 +28,7 @@ SRC = f'''pragma language_version >= 0.26;
 // chains below are 32 terms and cannot be a loop: Compact has no mutable
 // locals. The expanded source is committed so the layout is reviewable.
 //
-// This mirrors encodeSignedMessage in @nokto-network/schema SLOT FOR SLOT. A
+// This mirrors encodeSignedMessage in @nokto-protocol/schema SLOT FOR SLOT. A
 // conformance test asserts the two agree; if they ever diverge, issuers sign
 // one message and the circuit verifies another, and every claim fails or —
 // worse — the wrong claim succeeds.

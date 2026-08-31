@@ -4,7 +4,7 @@ import {
   type IncomeClaim,
   type JubjubSignature,
   type SignedIncomeMessage,
-} from '@nokto-network/schema';
+} from '@nokto-protocol/schema';
 
 /**
  * Turn a rail's own payout record into a Nokto income claim.
