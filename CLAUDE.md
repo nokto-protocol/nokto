@@ -112,15 +112,26 @@ Corporate capital structure is not a subsystem; it is a weight on an edge.
 
 ## Invariants — Do Not Relax These
 
-Every one is enforced in-circuit. They are not style preferences, and each has a specific
-attack behind it.
+Every one is enforced in-circuit **except where an entry says otherwise — today that is
+only number 3**. They are not style preferences, and each has a specific attack behind it.
 
 1. **Acyclicity.** If A composes into B and B into A, each inflates the other's attested
    income without bound and every downstream credit decision is poisoned. Enforced by
    `depth(source) < depth(principal)` — a cycle would need an account deeper than itself.
 2. **Bounded depth.** `MAX_DEPTH`, fixed at compile time.
-3. **Bounded fan-in.** `MAX_FANIN` is **16**, measured, not chosen — the proving key stops
-   growing between 8 and 16 because PLONK pads to a power-of-two domain.
+3. **Fan-in — measured, NOT enforced.** `MAX_FANIN` is **16**, measured, not chosen — the
+   proving key stops growing between 8 and 16 because PLONK pads to a power-of-two domain,
+   so a 16-way batch costs what an 8-way does. **Nothing in the shipped circuits checks it.**
+   `foldAggregate` folds one source per call, so fan-in into a principal is currently
+   unbounded; depth is the only structural limit enforced. The constant describes the target
+   for a batched fold that has not been built — see the header comment in
+   `contracts/parts/entitlement.compact`.
+
+   This entry earns its place by being the one that is *not* true yet.
+   `PROTOCOL.MAX_FANIN` is exported from `@nokto-network/schema`, so an integrator can read
+   it and reasonably design against a limit that does not exist. Until the batched fold
+   ships, do not describe fan-in as bounded — in docs, in the website, or to a
+   counterparty.
 4. **Conservation.** Entitlement weights leaving a source never exceed 100%. A source cannot
    promise away more than it earns.
 5. **No double-counting.** An income event reaches a principal's aggregate once, by
