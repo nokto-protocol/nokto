@@ -22,13 +22,30 @@ export interface NavSection {
 const ORPHAN_EXEMPT_PREFIX = 'governance/nip/';
 
 /**
+ * The docs site's own landing page, exempted from the orphan check by exact
+ * page key rather than by prefix — round-1 fix on Task 8a.
+ *
+ * docs/site/index.md is reached as the site's entry point (the route a
+ * reader lands on, or a "docs home" link would point at), not through a
+ * sidebar section — it is not a peer of build-from-source, so listing it
+ * under some section would misrepresent the site's structure. It is
+ * reachable by another route, therefore not an orphan, exactly the same
+ * reasoning as ORPHAN_EXEMPT_PREFIX above, just for a single page instead
+ * of a subtree: an *exact* match, not a prefix, so this cannot also swallow
+ * a genuinely orphaned page sitting in some other subdirectory.
+ */
+const ORPHAN_EXEMPT_EXACT = 'site/index';
+
+/**
  * Validates the hand-written sidebar against the collected content tree, in
  * both directions.
  *
  * A nav entry with no page renders a link to a 404 inside our own docs. A page
  * with no nav entry is worse: it exists, nothing links to it, and nobody finds
- * out. Neither is allowed to reach a build — except NIP documents, which are
- * deliberately exempted from the second check; see ORPHAN_EXEMPT_PREFIX.
+ * out. Neither is allowed to reach a build — except NIP documents and the
+ * docs site's own landing page, both reachable by another route and
+ * deliberately exempted from the second check; see ORPHAN_EXEMPT_PREFIX and
+ * ORPHAN_EXEMPT_EXACT.
  */
 export function loadNav(navJson: unknown, existingPages: string[]): NavSection[] {
   const raw = navJson as { sections?: unknown };
@@ -45,7 +62,10 @@ export function loadNav(navJson: unknown, existingPages: string[]): NavSection[]
   }
 
   const orphans = existingPages.filter(
-    (e) => !declared.includes(e) && !e.startsWith(ORPHAN_EXEMPT_PREFIX),
+    (e) =>
+      !declared.includes(e) &&
+      !e.startsWith(ORPHAN_EXEMPT_PREFIX) &&
+      e !== ORPHAN_EXEMPT_EXACT,
   );
   if (orphans.length) {
     throw new Error(

@@ -49,6 +49,21 @@ describe('loadNav', () => {
       loadNav(nav, [...existing, 'governance/nip/0001-example', 'site/concepts/orphan']),
     ).toThrow(/orphan/);
   });
+
+  // Round-1 fix: the docs landing page is reached as the site's entry point,
+  // not through a sidebar entry, so it is not a peer of build-from-source
+  // and nav.json correctly never lists it. Reachable by another route,
+  // therefore not an orphan — same reasoning as governance/nip/, for one
+  // exact page rather than a subtree.
+  it('does not throw when the collected landing page (site/index) is missing from nav', () => {
+    expect(() => loadNav(nav, [...existing, 'site/index'])).not.toThrow();
+  });
+
+  it('still throws for an orphan named "index" outside the docs root', () => {
+    expect(() =>
+      loadNav(nav, [...existing, 'site/concepts/index']),
+    ).toThrow(/site\/concepts\/index/);
+  });
 });
 
 describe('flatten', () => {
