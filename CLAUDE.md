@@ -112,8 +112,14 @@ Corporate capital structure is not a subsystem; it is a weight on an edge.
 
 ## Invariants — Do Not Relax These
 
-Every one is enforced in-circuit **except where an entry says otherwise — today that is
-only number 3**. They are not style preferences, and each has a specific attack behind it.
+Eight of these are enforced in-circuit, by an `assert` or by construction. **Two are not,
+in different ways, and both entries say so.** Number 3 is a bound the code could check and
+does not. Number 10 is a discipline about how predicates are added over time — a promise
+the proposal process keeps, not something a circuit can assert about a version that does
+not exist yet.
+
+They are not style preferences, and each has a specific attack behind it. Do not describe
+the two unenforced entries as though the circuits guarantee them.
 
 1. **Acyclicity.** If A composes into B and B into A, each inflates the other's attested
    income without bound and every downstream credit decision is poisoned. Enforced by
@@ -150,9 +156,12 @@ only number 3**. They are not style preferences, and each has a specific attack 
    disclose one. A grant names one verifier and one exact set of predicate arguments, and its
    id is derived from everything it authorizes, so it cannot be widened after issue. No party
    other than the holder can issue one covering that holder.
-10. **Predicates are append-only.** Each is its own circuit with its own verifier key. New
-    market needs add predicates; they never redefine existing ones, because a verifier that
-    pinned one must keep working forever.
+10. **Predicates are append-only — a process guarantee, not a circuit one.** Each is its own
+    circuit with its own verifier key. New market needs add predicates; they never redefine
+    existing ones, because a verifier that pinned one must keep working forever. Nothing
+    on-chain enforces this: there is no runtime verifier-key registry to check against. It
+    holds because the proposal process holds it, which is why NIP-0000 states it as a rule
+    a proposal may not break.
 
 ## Working With Midnight
 
