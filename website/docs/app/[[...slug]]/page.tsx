@@ -232,6 +232,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const page = getPage(slug);
+  // The docs root (this site's own landing page) is exempt from the layout's
+  // " — Nokto docs" title suffix — see the comment on metadata.title in
+  // app/layout.tsx. `title.absolute` bypasses the template; every other
+  // page returns a plain string so the template applies.
+  if (page.slug.length === 0) return { title: { absolute: page.title } };
   return { title: page.title };
 }
 
