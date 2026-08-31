@@ -34,6 +34,21 @@ describe('loadNav', () => {
     expect(() => loadNav({ sections: 'nope' }, existing)).toThrow(/sections/);
   });
 
+  // Neither existence check catches a repeated key — both just ask "is this
+  // key present," which a duplicate trivially satisfies — but it silently
+  // breaks flatten()'s document-order contract (indexOf finds only the
+  // first occurrence). Round-2 finding: refuse to guess, same as everything
+  // else this validator does.
+  it('throws when a section lists the same page twice', () => {
+    const navWithDuplicate = {
+      sections: [
+        { title: 'Start here', path: 'site/start-here', pages: ['index', 'index', 'build-from-source'] },
+        { title: 'Concepts', path: 'site/concepts', pages: ['accounts', 'composition'] },
+      ],
+    };
+    expect(() => loadNav(navWithDuplicate, existing)).toThrow(/site\/start-here\/index/);
+  });
+
   // Override on the brief: the collector copies every NIP document, but
   // nav.json lists only SCOPE and nips under Governance — NIP proposals are
   // reachable through the generated index instead. Without this exemption,

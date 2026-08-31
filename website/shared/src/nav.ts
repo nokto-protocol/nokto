@@ -56,6 +56,21 @@ export function loadNav(navJson: unknown, existingPages: string[]): NavSection[]
 
   const declared = sections.flatMap((s) => s.pages.map((pg) => `${s.path}/${pg}`));
 
+  // A repeated page key is not caught by either existence check — both are
+  // "is this key present," which a duplicate trivially satisfies — but it
+  // silently breaks flatten()'s document-order contract: NAV_ORDER.indexOf()
+  // finds only the first occurrence, so pagerFor computes wrong
+  // previous/next links for the duplicate and for its true neighbours, with
+  // no error anywhere. nav.json is hand-authored, so this is not an attack
+  // surface, but this validator's entire job is refusing to guess rather
+  // than silently producing a wrong answer.
+  const declaredCounts = new Map<string, number>();
+  for (const d of declared) declaredCounts.set(d, (declaredCounts.get(d) ?? 0) + 1);
+  const duplicates = [...declaredCounts.entries()].filter(([, count]) => count > 1).map(([key]) => key);
+  if (duplicates.length) {
+    throw new Error(`nav.json lists the same page more than once: ${duplicates.join(', ')}`);
+  }
+
   const missing = declared.filter((d) => !existingPages.includes(d));
   if (missing.length) {
     throw new Error(`nav.json names pages that do not exist: ${missing.join(', ')}`);

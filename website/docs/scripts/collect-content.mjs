@@ -120,7 +120,8 @@ function firstHeading(body) {
 
 // Title and headings, read once per collected page. Titles feed both the
 // sidebar/pager (nav-resolved.json — small, on every page) and the search
-// index (search-index.json — larger, loaded only when search opens).
+// index (search-index.json — larger, code-split via next/dynamic so it
+// never sits in a page's initial JS bundle; see DocsSearchLoader.tsx).
 // A file with neither a frontmatter title nor a "# " heading is a build
 // error: an untitled page is one nobody can find, in a sidebar or a search.
 const pageMeta = new Map(
