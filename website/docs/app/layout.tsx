@@ -12,7 +12,15 @@ export const metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable)}>
-      <body>{children}</body>
+      <body className="antialiased">
+        <a
+          href="#main-content"
+          className="sr-only rounded-sm bg-background px-3 py-2 font-mono text-sm text-foreground focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Skip to content
+        </a>
+        <main id="main-content">{children}</main>
+      </body>
     </html>
   );
 }
