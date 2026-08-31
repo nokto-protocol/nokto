@@ -8,6 +8,9 @@ import remarkGfm from 'remark-gfm';
 import { findRepoRoot } from '@nokto-protocol/site-shared';
 
 import { useMDXComponents } from '@/mdx-components';
+import { DocsPager } from '@/components/DocsPager';
+import { DocsSearchLoader } from '@/components/DocsSearchLoader';
+import { DocsSidebar } from '@/components/DocsSidebar';
 
 interface DocPage {
   slug: string[];
@@ -15,6 +18,14 @@ interface DocPage {
   body: string;
   /** The file's path relative to the repository root, e.g. "docs/governance/SCOPE.md". */
   repoRelPath: string;
+  /**
+   * The nav/search page key: repoRelPath with the "docs/" prefix and
+   * extension stripped, and a trailing "index" kept rather than collapsed —
+   * the same convention docs/site/nav.json's "pages" arrays and
+   * content/nav-resolved.json use. Distinct from `slug`, which is the
+   * route's own pretty-URL form.
+   */
+  pageKey: string;
 }
 
 const CONTENT_ROOT = join(findRepoRoot(), 'website/docs/content');
@@ -75,8 +86,9 @@ function loadPages(): Map<string, DocPage> {
     // is what lets relative markdown links be resolved against the real
     // repository layout instead of the generated one.
     const repoRelPath = `docs/${relFromContent}`;
+    const pageKey = relFromContent.replace(/\.mdx?$/, '');
 
-    pages.set(slug.join('/'), { slug, title, body: content, repoRelPath });
+    pages.set(slug.join('/'), { slug, title, body: content, repoRelPath, pageKey });
   }
 
   return pages;
@@ -210,17 +222,25 @@ export default async function DocPage({ params }: { params: Promise<{ slug?: str
   const page = getPage(slug);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
-      <MDXRemote
-        source={page.body}
-        components={useMDXComponents({})}
-        options={{
-          mdxOptions: {
-            remarkPlugins: [remarkGfm],
-            rehypePlugins: [[rehypeResolveDocLinks, page.repoRelPath]],
-          },
-        }}
-      />
+    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-16 md:flex-row md:gap-12">
+      <div className="flex flex-col gap-4 md:sticky md:top-8 md:h-fit md:shrink-0">
+        <DocsSearchLoader />
+        <DocsSidebar currentPageKey={page.pageKey} />
+      </div>
+
+      <article className="min-w-0 max-w-3xl flex-1">
+        <MDXRemote
+          source={page.body}
+          components={useMDXComponents({})}
+          options={{
+            mdxOptions: {
+              remarkPlugins: [remarkGfm],
+              rehypePlugins: [[rehypeResolveDocLinks, page.repoRelPath]],
+            },
+          }}
+        />
+        <DocsPager currentPageKey={page.pageKey} />
+      </article>
     </div>
   );
 }

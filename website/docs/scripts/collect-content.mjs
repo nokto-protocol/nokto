@@ -1,6 +1,7 @@
-import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { classifySubtree, findRepoRoot } from '@nokto-protocol/site-shared';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import matter from 'gray-matter';
+import { classifySubtree, findRepoRoot, loadNav, flatten } from '@nokto-protocol/site-shared';
 
 const root = findRepoRoot();
 const dest = join(root, 'website/docs/content');
@@ -17,3 +18,104 @@ for (const entry of readdirSync(join(root, 'docs'), { withFileTypes: true })) {
   cpSync(join(root, rel), join(dest, entry.name), { recursive: true });
   console.log(`collected ${rel}`);
 }
+
+/**
+ * Walks the collected tree for markdown files and returns one page key per
+ * file, POSIX-joined and relative to `dir`, extension stripped.
+ *
+ * Unlike the route slug the [[...slug]] page computes for itself, this key
+ * keeps a trailing "index" segment rather than collapsing it — it has to,
+ * because that is the convention docs/site/nav.json's own "pages" arrays
+ * use (see the Task 8a brief's nav.test.ts fixture: "site/start-here/index").
+ * Route hrefs are derived from this key separately, in the docs app.
+ */
+function walkMarkdownFiles(dir, base = []) {
+  const found = [];
+  for (const dirent of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, dirent.name);
+    if (dirent.isDirectory()) {
+      found.push(...walkMarkdownFiles(full, [...base, dirent.name]));
+      continue;
+    }
+    if (!/\.mdx?$/.test(dirent.name)) continue;
+    const name = dirent.name.replace(/\.mdx?$/, '');
+    found.push({ pageKey: posix.join(...base, name), filePath: full });
+  }
+  return found;
+}
+
+const collectedFiles = walkMarkdownFiles(dest);
+const existingPages = collectedFiles.map((f) => f.pageKey);
+
+const navJson = JSON.parse(readFileSync(join(root, 'docs/site/nav.json'), 'utf8'));
+
+// Validates nav.json against the collected tree in both directions, and lets
+// the error propagate — the build stops rather than shipping a sidebar entry
+// that 404s or a page nothing links to. See loadNav's own doc comment for the
+// governance/nip/ exemption on the "orphan" half of this check.
+const sections = loadNav(navJson, existingPages);
+const order = flatten(sections);
+
+/**
+ * pageKey -> the site route that serves it. Mirrors the slug the
+ * [[...slug]] page computes: a trailing "index" segment (or the sole
+ * "index") is dropped, because that is the pretty-URL convention the route
+ * already uses for the same files.
+ */
+function pageKeyToHref(pageKey) {
+  const withoutIndex = pageKey === 'index' ? '' : pageKey.replace(/(^|\/)index$/, '');
+  return `/${withoutIndex}`.replace(/\/+/g, '/').replace(/\/?$/, '/');
+}
+
+/** All `#`-prefixed heading lines in a markdown body, text only, in order. */
+function collectHeadings(markdown) {
+  const headings = [];
+  for (const line of markdown.split('\n')) {
+    const match = line.match(/^#{1,6}\s+(.+?)\s*$/);
+    if (match) headings.push(match[1]);
+  }
+  return headings;
+}
+
+function firstHeading(body) {
+  const match = body.match(/^#\s+(.+)$/m);
+  return match?.[1]?.trim();
+}
+
+// Title and headings, read once per collected page. Titles feed both the
+// sidebar/pager (nav-resolved.json — small, on every page) and the search
+// index (search-index.json — larger, loaded only when search opens).
+// A file with neither a frontmatter title nor a "# " heading is a build
+// error: an untitled page is one nobody can find, in a sidebar or a search.
+const pageMeta = new Map(
+  collectedFiles.map(({ pageKey, filePath }) => {
+    const raw = readFileSync(filePath, 'utf8');
+    const { data, content } = matter(raw);
+    const frontmatterTitle = typeof data.title === 'string' ? data.title.trim() : '';
+    const title = frontmatterTitle || firstHeading(content);
+    if (!title) {
+      throw new Error(`content/${pageKey}.md: no frontmatter "title" and no "# " heading`);
+    }
+    return [pageKey, { title, headings: collectHeadings(content) }];
+  }),
+);
+
+const titles = Object.fromEntries(existingPages.map((pageKey) => [pageKey, pageMeta.get(pageKey).title]));
+
+writeFileSync(
+  join(dest, 'nav-resolved.json'),
+  JSON.stringify({ sections, order, titles }, null, 2),
+);
+console.log(`validated nav.json against ${existingPages.length} collected pages`);
+
+// content/search-index.json: one entry per collected page, with its title
+// and headings. DocsSearch filters this client-side by substring — not
+// fuzzy, and it does not rank. See website/README.md for why that is the
+// deliberate trade for this project rather than a gap.
+const searchIndex = existingPages.map((pageKey) => {
+  const { title, headings } = pageMeta.get(pageKey);
+  return { path: pageKey, href: pageKeyToHref(pageKey), title, headings };
+});
+
+writeFileSync(join(dest, 'search-index.json'), JSON.stringify(searchIndex, null, 2));
+console.log(`wrote search index with ${searchIndex.length} entries`);
