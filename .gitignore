@@ -8,3 +8,6 @@ contracts/managed/
 # Local SDK override files — never committed, see CLAUDE.md
 .npmrc.local
 pnpm-workspace.local.yaml
+
+# --- Agent scratch. Ledgers and review packages, never part of the record. ---
+.superpowers/
