@@ -19,6 +19,7 @@ interface DocPage {
 
 const CONTENT_ROOT = join(findRepoRoot(), 'website/docs/content');
 const REPO_BLOB = 'https://github.com/nokto-network/nokto/blob/main';
+const REPO_RAW = 'https://raw.githubusercontent.com/nokto-network/nokto/main';
 
 function walkMarkdownFiles(dir: string, base: string[] = []): { slug: string[]; filePath: string }[] {
   const found: { slug: string[]; filePath: string }[] = [];
@@ -87,6 +88,21 @@ const PAGES_BY_REPO_PATH = new Map(
   Array.from(PAGES.values(), (page) => [page.repoRelPath, page.slug] as const),
 );
 
+/** True for anything that already resolves on its own: absolute URLs, protocol-relative URLs, and in-page anchors. */
+function isAlreadyResolved(target: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//') || target.startsWith('#');
+}
+
+/**
+ * Resolves `pathPart` (a relative path found inside `fromRepoRelPath`) against
+ * the file's real repository location, and reports whether the result is
+ * itself a collected page.
+ */
+function resolveRepoTarget(pathPart: string, fromRepoRelPath: string) {
+  const resolved = posix.normalize(posix.join(posix.dirname(fromRepoRelPath), pathPart));
+  return { resolved, slug: PAGES_BY_REPO_PATH.get(resolved) };
+}
+
 /**
  * Rewrites a relative markdown link found in `fromRepoRelPath` to something
  * that resolves on the published site.
@@ -108,27 +124,52 @@ const PAGES_BY_REPO_PATH = new Map(
  * Absolute URLs, in-page anchors, and mailto/tel links are left untouched.
  */
 function resolveHref(href: string, fromRepoRelPath: string): string {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//') || href.startsWith('#')) {
-    return href;
-  }
+  if (isAlreadyResolved(href)) return href;
 
   const [pathPart, hash] = href.split('#');
   if (!pathPart) return href;
 
-  const resolved = posix.normalize(posix.join(posix.dirname(fromRepoRelPath), pathPart));
-  const slug = PAGES_BY_REPO_PATH.get(resolved);
+  const { resolved, slug } = resolveRepoTarget(pathPart, fromRepoRelPath);
   const target = slug ? `/${slug.join('/')}/` : `${REPO_BLOB}/${resolved}`;
 
   return hash ? `${target}#${hash}` : target;
 }
 
-/** Minimal hast walk — rewriting `<a href>` is the only transform needed. */
+/**
+ * Rewrites a relative `<img src>` the same way `resolveHref` rewrites a
+ * relative `<a href>`, with one difference forced by what an `<img>` actually
+ * needs: bytes, not a page.
+ *
+ * `content/` is read as page source, not served as static assets — nothing in
+ * this build copies it into `public/` or wires it through an asset pipeline.
+ * That makes every relative image unreachable from a site route today,
+ * "collected" or not, so every one resolves out to GitHub. A GitHub *blob*
+ * URL — right for `<a href>`, since it lands the reader on GitHub's rendered
+ * file view — renders as an HTML page, not an image, so it would break an
+ * `<img src>`. Raw content URLs return the actual bytes, which is what this
+ * element needs. If a future task adds an asset pipeline that serves
+ * collected images from this site, this rule should route in-tree images to
+ * their own local path instead — it does not exist yet, so there is nothing
+ * to route to.
+ */
+function resolveImageSrc(src: string, fromRepoRelPath: string): string {
+  if (isAlreadyResolved(src)) return src;
+
+  const { resolved } = resolveRepoTarget(src, fromRepoRelPath);
+  return `${REPO_RAW}/${resolved}`;
+}
+
+/** Minimal hast walk — rewriting `<a href>` and `<img src>` is the only transform needed. */
 function rewriteLinks(node: unknown, fromRepoRelPath: string): void {
   if (!node || typeof node !== 'object') return;
   const el = node as { type?: string; tagName?: string; properties?: Record<string, unknown>; children?: unknown[] };
 
   if (el.type === 'element' && el.tagName === 'a' && typeof el.properties?.href === 'string') {
     el.properties.href = resolveHref(el.properties.href, fromRepoRelPath);
+  }
+
+  if (el.type === 'element' && el.tagName === 'img' && typeof el.properties?.src === 'string') {
+    el.properties.src = resolveImageSrc(el.properties.src, fromRepoRelPath);
   }
 
   if (Array.isArray(el.children)) {
