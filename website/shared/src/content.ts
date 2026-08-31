@@ -39,3 +39,29 @@ export function extractSection(markdown: string, heading: string): string {
   const body = (end === -1 ? rest : rest.slice(0, end)).join('\n');
   return body.trim();
 }
+
+/**
+ * Text between a document's `# ` title line and its first `## ` heading — the
+ * intro paragraph a title carries before any section starts.
+ *
+ * Throws, same as extractSection, rather than degrading quietly:
+ * - no `# ` title line found: this is not the document it looks like.
+ * - the span between the title and the first heading is empty: a renamed or
+ *   relocated intro should fail the build, not render an empty `<strong></strong>`
+ *   that looks intentional.
+ */
+export function extractIntro(markdown: string): string {
+  const lines = markdown.split('\n');
+  const titleIndex = lines.findIndex((l) => l.trim().startsWith('# '));
+  if (titleIndex === -1) throw new Error('No `# ` title line found in markdown');
+
+  const rest = lines.slice(titleIndex + 1);
+  const headingIndex = rest.findIndex((l) => l.trim().startsWith('## '));
+  const body = (headingIndex === -1 ? rest : rest.slice(0, headingIndex)).join('\n').trim();
+
+  if (body === '') {
+    throw new Error('Intro between the `# ` title and the first `## ` heading is empty');
+  }
+
+  return body;
+}

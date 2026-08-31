@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractSection, findRepoRoot, readRepoFile } from '../src/content.js';
+import { extractIntro, extractSection, findRepoRoot, readRepoFile } from '../src/content.js';
 
 describe('findRepoRoot', () => {
   it('finds the directory holding pnpm-workspace.yaml', () => {
@@ -46,5 +46,38 @@ describe('extractSection', () => {
   // A silent empty string here would render a blank page that looks designed.
   it('throws when the heading is absent', () => {
     expect(() => extractSection(md, 'Missing')).toThrow(/Missing/);
+  });
+});
+
+describe('extractIntro', () => {
+  const md = [
+    '# Title',
+    '',
+    '**intro line one**',
+    'intro line two',
+    '',
+    '## First',
+    'alpha',
+  ].join('\n');
+
+  it('returns the text between the title and the first heading', () => {
+    expect(extractIntro(md)).toBe('**intro line one**\nintro line two');
+  });
+
+  it('throws when no `# ` title line is found', () => {
+    const noTitle = ['intro only, no title', '', '## First', 'alpha'].join('\n');
+    expect(() => extractIntro(noTitle)).toThrow(/title/i);
+  });
+
+  // A silent empty string here would render a blank section that looks
+  // intentional — the same failure mode extractSection guards against.
+  it('throws when the span between the title and the first heading is empty', () => {
+    const empty = ['# Title', '', '## First', 'alpha'].join('\n');
+    expect(() => extractIntro(empty)).toThrow(/empty/i);
+  });
+
+  it('returns the intro when the document has no heading at all', () => {
+    const noHeading = ['# Title', '', 'just an intro', 'that runs on'].join('\n');
+    expect(extractIntro(noHeading)).toBe('just an intro\nthat runs on');
   });
 });

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { extractSection, readRepoFile } from "@nokto-protocol/site-shared";
+import { extractIntro, extractSection, readRepoFile } from "@nokto-protocol/site-shared";
 
 import { Separator } from "@/components/ui/separator";
 
@@ -109,18 +109,6 @@ function MarkdownBlocks({ blocks }: { blocks: Block[] }) {
   );
 }
 
-/** The text between the file's `# ` title and its first `## ` heading. */
-function extractIntro(markdown: string): string {
-  const lines = markdown.split("\n");
-  const titleIndex = lines.findIndex((l) => l.trim().startsWith("# "));
-  const headingIndex = lines.findIndex((l, i) => i > titleIndex && l.trim().startsWith("## "));
-  const body = lines
-    .slice(titleIndex + 1, headingIndex === -1 ? undefined : headingIndex)
-    .join("\n")
-    .trim();
-  return body.replace(/^\*\*/, "").replace(/\*\*$/, "");
-}
-
 export default function Governance() {
   const governanceMd = readRepoFile("GOVERNANCE.md");
   const relationship = extractIntro(governanceMd);
@@ -136,7 +124,7 @@ export default function Governance() {
       </h1>
 
       <p className="mt-6 text-lg leading-relaxed text-foreground sm:text-xl">
-        <strong className="font-semibold">{renderInline(relationship)}</strong>
+        {renderInline(relationship)}
       </p>
 
       <Separator className="my-10" />
