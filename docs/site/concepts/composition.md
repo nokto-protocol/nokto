@@ -40,12 +40,25 @@ cycle would require some account to be strictly deeper than itself, which
 is impossible — so maintaining that one inequality per edge is enough to
 guarantee acyclicity without ever walking the graph.
 
-Depth is bounded at a fixed, compile-time `MAX_DEPTH`. Fan-in — how many
-sources may compose into one principal — is bounded at `MAX_FANIN`, which
-is **16**. That number is measured, not chosen: the proving key for a
-bounded fold stops growing between fan-in 8 and 16, because PLONK pads to a
-power-of-two domain, so 8 and 16 cost the same to prove and picking 8 would
-pay for 16 while using half of it.
+Depth is bounded at a fixed, compile-time `MAX_DEPTH`, which is **4**.
+
+Fan-in — how many sources may compose into one principal — is **not**
+currently bounded in-circuit. `foldAggregate` folds one source per call, and
+nothing counts how many times it has been called for a given principal;
+depth is the only structural limit enforced today. A caller can compose an
+unbounded number of sources into one principal, one `createComposition` edge
+and one `foldAggregate` call at a time.
+
+A constant, `MAX_FANIN = 16`, already exists for a fan-in-bounded *batched*
+fold circuit — folding many sources in one proof instead of one source per
+proof — but that circuit is not yet built; the entitlement module's own
+comments describe it as the obvious next step, not a shipped one. The
+number is measured, not chosen: the proving key for such a batched fold
+stops growing between fan-in 8 and 16, because PLONK pads to a power-of-two
+domain, so 8 and 16 cost the same to prove and picking 8 would pay for 16
+while using half of it. Today, one proof per source is roughly sixteen
+times more expensive than a batched fold at that fan-in would be — which is
+the whole reason batching is worth building.
 
 ## Aggregation is hierarchical, not a walk
 

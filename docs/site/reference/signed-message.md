@@ -12,7 +12,7 @@ version bumped; a slot is never reordered, resized, or reused.
 | 0 | `version` | 16 bits |
 | 1–2 | `recipientId` (hi, lo) | 128 + 128 bits |
 | 3 | `amount` | 128 bits |
-| 4 | `currency` | 64 bits (8 ASCII bytes, big-endian) |
+| 4 | `currency` | 64 bits (8 ASCII bytes, big-endian, zero-padded) |
 | 5 | `occurredAt` | 64 bits |
 | 6–7 | `issuerKeyId` (hi, lo) | 128 + 128 bits |
 | 8 | `tier` | 8 bits |

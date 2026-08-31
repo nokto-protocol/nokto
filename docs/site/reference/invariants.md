@@ -1,16 +1,24 @@
 # Invariants
 
-Ten invariants govern the protocol. Every one is enforced in-circuit — they
-are not style preferences, and each has a specific attack behind it.
+Ten invariants govern the protocol. Nine are enforced in-circuit today —
+they are not style preferences, and each has a specific attack behind it.
+The tenth, bounded fan-in, is not: it names a constant that exists for a
+circuit not yet built, and says so rather than passing it off as a
+current guarantee.
 
 1. **Acyclicity.** If A composes into B and B into A, each inflates the
    other's attested income without bound and every downstream credit
    decision is poisoned. Enforced by `depth(source) < depth(principal)` — a
    cycle would need an account deeper than itself.
-2. **Bounded depth.** `MAX_DEPTH` is fixed at compile time.
-3. **Bounded fan-in.** `MAX_FANIN` is **16**, measured, not chosen — the
-   proving key stops growing between fan-in 8 and 16 because PLONK pads to
-   a power-of-two domain.
+2. **Bounded depth.** `MAX_DEPTH` is fixed at compile time, at **4**.
+3. **Bounded fan-in — not yet enforced.** `MAX_FANIN = 16` is measured, not
+   chosen: the proving key for a *batched* fold circuit stops growing
+   between fan-in 8 and 16, because PLONK pads to a power-of-two domain. But
+   that batched circuit is not built. Today `foldAggregate` folds one source
+   per call with no count of calls per principal, so fan-in into a principal
+   is unbounded in-circuit — only depth (invariant 2) limits the graph. See
+   [Composition](../concepts/composition.md) for what is and isn't checked
+   today.
 4. **Conservation.** Entitlement weights leaving a source never exceed
    100%. A source cannot promise away more than it earns.
 5. **No double-counting.** An income event reaches a principal's aggregate
