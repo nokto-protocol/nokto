@@ -1,0 +1,14 @@
+{
+  "sections": [
+    { "title": "Start here", "path": "site/start-here",
+      "pages": ["index", "build-from-source", "verify-a-disclosure"] },
+    { "title": "Concepts", "path": "site/concepts",
+      "pages": ["accounts", "composition", "assurance-tiers", "disclosure-and-consent"] },
+    { "title": "Guides", "path": "site/guides",
+      "pages": ["write-a-verifier", "write-an-issuer-adapter"] },
+    { "title": "Reference", "path": "site/reference",
+      "pages": ["operations", "predicates", "signed-message", "invariants"] },
+    { "title": "Governance", "path": "governance",
+      "pages": ["SCOPE", "nips"] }
+  ]
+}
