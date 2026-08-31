@@ -2,9 +2,12 @@
 
 A predicate is a statement a Disclose proof can assert. Each predicate is
 its own circuit with its own verifier key, and the registry of predicates
-is **append-only**: a new market need adds a predicate, and an existing one
-is never redefined, because a verifier that pinned one must keep working
-forever. See invariant 10 in [Invariants](invariants.md).
+is **append-only by process, not by circuit**: a new market need adds a
+predicate, and an existing one is never redefined, because a verifier
+that pinned one must keep working forever. Nothing on-chain enforces
+this — there is no runtime verifier-key registry to check a proposal
+against. It holds because the proposal process holds it. See invariant 10
+in [Invariants](invariants.md).
 
 The registry currently holds one entry:
 

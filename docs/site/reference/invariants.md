@@ -1,10 +1,14 @@
 # Invariants
 
-Ten invariants govern the protocol. Nine are enforced in-circuit today —
+Ten invariants govern the protocol. Eight are enforced in-circuit today —
 they are not style preferences, and each has a specific attack behind it.
-The tenth, bounded fan-in, is not: it names a constant that exists for a
-circuit not yet built, and says so rather than passing it off as a
-current guarantee.
+Two are not, in different ways. Bounded fan-in (3) is a bound the code
+could check and does not: it names a constant that exists for a circuit
+not yet built, and says so rather than passing it off as a current
+guarantee. Predicate append-only (10) is not something a circuit can
+assert about a version that does not exist yet — it is a discipline about
+how predicates are added over time, kept by the proposal process rather
+than by anything on-chain.
 
 1. **Acyclicity.** If A composes into B and B into A, each inflates the
    other's attested income without bound and every downstream credit
@@ -21,8 +25,10 @@ current guarantee.
    today.
 4. **Conservation.** Entitlement weights leaving a source never exceed
    100%. A source cannot promise away more than it earns.
-5. **No double-counting.** An income event reaches a principal's aggregate
-   once, by nullifier, regardless of how many paths connect them.
+5. **No double-counting per edge.** A given (source, principal, period)
+   fold cannot be replayed — enforced by nullifier. This does not
+   deduplicate a source that reaches a principal along more than one path;
+   see [Composition](../concepts/composition.md).
 6. **Attribution is not entitlement.** Attribution is what *counts toward*
    the principal; entitlement is what may be *claimed*. Only entitlement is
    conserved. A parent may see all of a subsidiary's revenue while owning
@@ -41,10 +47,13 @@ current guarantee.
    set of predicate arguments, and its id is derived from everything it
    authorizes, so it cannot be widened after issue. No party other than the
    holder can issue one covering that holder.
-10. **Predicates are append-only.** Each is its own circuit with its own
-    verifier key. New market needs add predicates; they never redefine
-    existing ones, because a verifier that pinned one must keep working
-    forever.
+10. **Predicates are append-only — a process guarantee, not a circuit
+    one.** Each is its own circuit with its own verifier key. New market
+    needs add predicates; they never redefine existing ones, because a
+    verifier that pinned one must keep working forever. Nothing on-chain
+    enforces this: there is no runtime verifier-key registry to check
+    against. It holds because the proposal process holds it, which is why
+    NIP-0000 states it as a rule a proposal may not break.
 
 Invariants 1–3 govern [Composition](../concepts/composition.md); 4 and 6
 govern how entitlement and attribution differ on a composition edge; 5 and

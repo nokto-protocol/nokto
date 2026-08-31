@@ -140,8 +140,11 @@ the two unenforced entries as though the circuits guarantee them.
    counterparty.
 4. **Conservation.** Entitlement weights leaving a source never exceed 100%. A source cannot
    promise away more than it earns.
-5. **No double-counting.** An income event reaches a principal's aggregate once, by
-   nullifier, regardless of how many paths connect them.
+5. **No double-counting per edge.** A given (source, principal, period) fold cannot be
+   replayed — enforced by nullifier over that triple. This does not deduplicate a source
+   that reaches a principal along more than one path (e.g. a diamond): each path folds
+   under a distinct nullifier, and nothing on the ledger deduplicates the source's
+   contribution across them.
 6. **Attribution is not entitlement.** Attribution is what *counts toward* the principal;
    entitlement is what may be *claimed*. Only entitlement is conserved. A parent may see all
    of a subsidiary's revenue while owning 60% of it.

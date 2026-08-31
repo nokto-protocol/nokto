@@ -42,7 +42,7 @@ boundary between the protocol and anything built above it.
   adapter against `@nokto-network/plugin-kit`.
 - **[Reference](reference/operations.md)** — the five operations, the
   predicate registry, the signed message layout, and the ten invariants
-  enforced in-circuit.
+  (eight enforced in-circuit, two by process).
 - **[Governance](../governance/SCOPE.md)** — what is part of the protocol
   and what is built above it, and how changes to the consensus surface are
   proposed.

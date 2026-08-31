@@ -68,10 +68,13 @@ its entire subtree of sources. That is what keeps a disclosure proof's cost
 independent of graph size: an account with forty income sources proves as
 cheaply as one with two.
 
-Each source's income reaches a principal's aggregate exactly once,
-regardless of how many paths might connect them — enforced by a nullifier
-per source, principal, and period, so folding cannot be replayed to
-double-count the same income.
+A given (source, principal, period) fold cannot be replayed — enforced by
+a nullifier over exactly that triple, so the same edge cannot be folded
+twice in a period. That guarantee is per edge, not per source: if a
+source reaches the same principal along more than one path (a diamond —
+A composing into both B and C, and B and C both composing into D), each
+path folds under a distinct nullifier, and nothing deduplicates A's
+income across them once it is inside D's aggregate.
 
 An aggregate's assurance tier follows [Assurance tiers](assurance-tiers.md):
 folding never makes an aggregate stronger than its weakest contributor.
