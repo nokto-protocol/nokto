@@ -4,6 +4,7 @@ packages:
   - 'packages/*'
   - 'contracts'
   - 'e2e'
+  - 'website/*'
 
 # pnpm 11 approves build scripts here. The older `onlyBuiltDependencies` list is
 # ignored, and an unapproved build script makes `pnpm exec` itself fail.
