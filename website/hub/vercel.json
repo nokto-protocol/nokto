@@ -1,0 +1,4 @@
+{
+  "buildCommand": "cd ../.. && pnpm --filter @nokto-protocol/site-shared build && pnpm --filter @nokto-protocol/hub build",
+  "outputDirectory": "out"
+}
