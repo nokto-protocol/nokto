@@ -15,6 +15,13 @@ interface Rule {
    * elsewhere in the same page is still caught.
    */
   negatable?: boolean;
+  /**
+   * When true, a match only counts if a value-handled claim word
+   * ("secured", "processed", "under management", ...) appears within
+   * VALUE_CLAIM_WINDOW characters. A bare dollar figure is a number, not
+   * a claim — see the currency rules below for why this exists.
+   */
+  requiresValueClaim?: boolean;
 }
 
 /**
@@ -26,12 +33,15 @@ interface Rule {
  * pass cleanly. These patterns match assertions, not vocabulary.
  */
 const RULES: Rule[] = [
-  // Excludes "trusted by the <actor>" — the shape technical trust-boundary
-  // prose uses ("trusted by the caller", "trusted by the contract"). Social
-  // proof reads "trusted by <plural/quantity>" without a definite article
-  // ("trusted by leading lenders", "trusted by everyone"), so the exclusion
-  // costs nothing against the real claim it targets.
-  { re: /\btrusted by\b(?!\s+the\b)/i, why: 'social proof; there are no users to cite' },
+  // No exclusion for "trusted by the <actor>": that shape was tried and
+  // reverted. It let "Trusted by the world's leading banks" — exactly the
+  // social-proof claim this rule exists to catch — through silently, and a
+  // repo-wide search turned up no real "trusted by the <technical actor>"
+  // prose anywhere in this codebase to justify a narrow, enumerated
+  // carve-out (see copy-check.test.ts for the search and the call). A
+  // false positive here costs an author a rewrite; a missed marketing
+  // claim ships. Unqualified "trusted by" stays.
+  { re: /\btrusted by\b/i, why: 'social proof; there are no users to cite' },
   { re: /\bproduction[- ]ready\b/i, why: 'the protocol is alpha and undeployed' },
   {
     re: /\b(security )?audited by\b/i,
@@ -40,13 +50,24 @@ const RULES: Rule[] = [
   },
   { re: /\bbattle[- ]tested\b/i, why: 'it has not run against a network' },
   { re: /\bsecure by default\b/i, why: 'a claim about an unaudited implementation' },
-  { re: /\$\s?[\d,.]+\s?(billion|million|bn\b|m\b)/i, why: 'no value has been processed' },
+  // A bare dollar figure is a number, not a claim — "the threshold is set
+  // at $1 million" and "income over $1,000,000" (an illustrative example
+  // in the disclosure-and-consent doc) are both honest prose that happen
+  // to contain a large figure. Only a figure paired with a
+  // value-handled claim word nearby ("secured", "processed", ...) is an
+  // assertion the protocol cannot make.
+  {
+    re: /\$\s?[\d,.]+\s?(billion|million|bn\b|m\b)/i,
+    why: 'no value has been processed',
+    requiresValueClaim: true,
+  },
   // Catches a currency figure written as a long digit run with no scale
-  // word ("$32,000,000,000") — the previous rule required "billion"/"M"
-  // and missed this phrasing entirely.
+  // word ("$32,000,000,000") — the rule above requires "billion"/"M" and
+  // misses this phrasing entirely. Same value-claim requirement applies.
   {
     re: /\$\s?(?:\d{1,3}(?:,\d{3}){2,}|\d{7,})(?:\.\d+)?/,
     why: 'no value has been processed',
+    requiresValueClaim: true,
   },
   { re: /\benterprise[- ]grade\b/i, why: 'marketing register; says nothing checkable' },
   // The protocol has never been deployed to a live network. "mainnet"
@@ -66,12 +87,24 @@ function isNegated(text: string, index: number): boolean {
   return NEGATION_RE.test(text.slice(start, index));
 }
 
+const VALUE_CLAIM_WINDOW = 30;
+const VALUE_CLAIM_RE =
+  /\b(secured|processed|locked|volume|tvl|handled|moved|tokenized|in assets|under management)\b/i;
+
+function hasValueClaimContext(text: string, index: number, matchLength: number): boolean {
+  const start = Math.max(0, index - VALUE_CLAIM_WINDOW);
+  const end = Math.min(text.length, index + matchLength + VALUE_CLAIM_WINDOW);
+  return VALUE_CLAIM_RE.test(text.slice(start, end));
+}
+
 export function findForbiddenClaims(text: string): Finding[] {
   const findings: Finding[] = [];
-  for (const { re, why, negatable } of RULES) {
+  for (const { re, why, negatable, requiresValueClaim } of RULES) {
     const m = text.match(re);
     if (!m) continue;
-    if (negatable && isNegated(text, m.index ?? 0)) continue;
+    const index = m.index ?? 0;
+    if (negatable && isNegated(text, index)) continue;
+    if (requiresValueClaim && !hasValueClaimContext(text, index, m[0].length)) continue;
     findings.push({ pattern: re.source, match: m[0], why });
   }
   return findings;
