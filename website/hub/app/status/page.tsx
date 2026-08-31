@@ -13,11 +13,6 @@ export default function Status() {
         Status
       </h1>
 
-      <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-        Treated as a credibility asset, not an apology. A protocol that states its own limits
-        precisely is easier to trust than one that omits them.
-      </p>
-
       <ol className="mt-10 flex list-decimal flex-col gap-8 pl-5 marker:font-mono marker:text-sm marker:text-muted-foreground">
         <li className="leading-relaxed text-foreground">
           <strong className="font-semibold">Alpha, and unaudited.</strong> No external review
