@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifySubtree, UnknownSubtreeError } from '../src/allowlist.js';
+import { classifySubtree, MalformedSubtreePathError, UnknownSubtreeError } from '../src/allowlist.js';
 
 describe('classifySubtree', () => {
   it('allows governance content', () => {
@@ -35,5 +35,25 @@ describe('classifySubtree', () => {
   it('normalises a leading ./ and backslashes', () => {
     expect(classifySubtree('./docs/site/index.md')).toBe('allowed');
     expect(classifySubtree('docs\\site\\index.md')).toBe('allowed');
+  });
+
+  // A ".." segment is never resolved before the prefix match, even one that
+  // would land back inside an allowed subtree once normalised. A path that
+  // climbs out is malformed input, not an unclassified subtree — it is
+  // rejected outright rather than resolved and then classified.
+  describe('rejects paths that walk out of their apparent subtree', () => {
+    it('throws rather than returning "allowed" for a path that climbs into an excluded subtree', () => {
+      expect(() => classifySubtree('docs/site/../verification/x.md')).toThrow(
+        MalformedSubtreePathError,
+      );
+    });
+
+    it('throws even when the ".." would resolve back to an allowed subtree', () => {
+      expect(() => classifySubtree('docs/../docs/site/x.md')).toThrow(MalformedSubtreePathError);
+    });
+
+    it('throws for a path that climbs above the repo-relative root', () => {
+      expect(() => classifySubtree('../outside.md')).toThrow(MalformedSubtreePathError);
+    });
   });
 });
