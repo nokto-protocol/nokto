@@ -13,15 +13,11 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
 const SCAN_DIRS = ['website/hub/out', 'website/docs/out'];
 
+// Throws ENOENT if `dir` itself does not exist — the caller distinguishes
+// "not built yet" from "built, and empty" from "built, and scanned".
 async function collectHtmlFiles(dir) {
   const files = [];
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch (err) {
-    if (err.code === 'ENOENT') return files;
-    throw err;
-  }
+  const entries = await readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
@@ -33,32 +29,81 @@ async function collectHtmlFiles(dir) {
   return files;
 }
 
-// Strips tags to leave the visible text content. Not a full HTML parser —
-// good enough for scanning statically exported pages for forbidden prose.
-function stripTags(html) {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+function decodeEntities(str) {
+  return str
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#39;/g, "'");
+}
+
+// Strips tags to leave the visible text content (this keeps the inner text
+// of elements like <title>...</title>, since only the tags themselves are
+// removed). Not a full HTML parser — good enough for scanning statically
+// exported pages for forbidden prose.
+function stripTags(html) {
+  return decodeEntities(
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' '),
+  )
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+// Text content only covers what renders between tags. A claim can also live
+// in an attribute that never appears as body text — a <meta> description
+// (published and indexed) or an alt/title attribute. Extract those values
+// too so they're scanned alongside the visible text.
+function extractAttributeText(html) {
+  const values = [];
+
+  const metaTagRe = /<meta\b[^>]*>/gi;
+  for (const tag of html.match(metaTagRe) ?? []) {
+    const m = tag.match(/\bcontent\s*=\s*("([^"]*)"|'([^']*)')/i);
+    if (m) values.push(m[2] ?? m[3] ?? '');
+  }
+
+  for (const attr of ['alt', 'title']) {
+    const attrRe = new RegExp(`\\b${attr}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'gi');
+    let m;
+    while ((m = attrRe.exec(html))) {
+      values.push(m[2] ?? m[3] ?? '');
+    }
+  }
+
+  return values.map(decodeEntities).join(' ');
+}
+
 async function main() {
   let totalFindings = 0;
+  let totalFiles = 0;
+  const dirErrors = [];
 
   for (const dir of SCAN_DIRS) {
     const absDir = join(repoRoot, dir);
-    const files = await collectHtmlFiles(absDir);
+    let files;
+    try {
+      files = await collectHtmlFiles(absDir);
+    } catch (err) {
+      if (err.code === 'ENOENT') {
+        dirErrors.push(`${dir} does not exist`);
+        continue;
+      }
+      throw err;
+    }
+    if (files.length === 0) {
+      dirErrors.push(`${dir} exists but contains no .html files`);
+      continue;
+    }
+
     for (const file of files) {
+      totalFiles += 1;
       const html = await readFile(file, 'utf8');
-      const text = stripTags(html);
+      const text = `${stripTags(html)} ${extractAttributeText(html)}`;
       const findings = findForbiddenClaims(text);
       const rel = relative(repoRoot, file);
       for (const finding of findings) {
@@ -68,10 +113,26 @@ async function main() {
     }
   }
 
+  // A directory that is missing, unbuilt, or empty must fail loudly — not
+  // report a clean scan of nothing. An unbuilt site, a failed build, a
+  // wrong working directory, or a CI step ordered before the build must
+  // never look identical to "scanned everything, found nothing."
+  if (dirErrors.length > 0) {
+    for (const reason of dirErrors) {
+      console.error(`error: ${reason} — build the sites first (pnpm site:build).`);
+    }
+    console.error('\nrefusing to report a clean result without scanning both sites.');
+    process.exit(1);
+  }
+
   if (totalFindings > 0) {
     console.error(`\n${totalFindings} forbidden claim(s) found.`);
     process.exit(1);
   }
+
+  console.log(
+    `ok: scanned ${totalFiles} page(s) across ${SCAN_DIRS.length} site(s), 0 forbidden claims.`,
+  );
 }
 
 main().catch((err) => {
