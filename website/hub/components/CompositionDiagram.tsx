@@ -138,7 +138,7 @@ export function CompositionDiagram() {
     <figure className="mt-8 flex flex-col items-center gap-5">
       {compositionDiagramSvg}
       <figcaption className="max-w-md text-center text-sm leading-relaxed text-muted-foreground">
-        A parent may see all of a subsidiary&rsquo;s revenue while owning 60% of it. Attribution
+        A parent may see all of a subsidiary's revenue while owning 60% of it. Attribution
         is what counts toward the principal; entitlement is what may be claimed.
       </figcaption>
     </figure>

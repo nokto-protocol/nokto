@@ -56,11 +56,11 @@ export default function HowItWorks() {
       </h2>
 
       <p className="mt-6 leading-relaxed text-foreground">
-        Composition is the operation most readers get backwards. A source account does not
-        hand its income to a principal — it attributes some of it, entitles a possibly
-        different amount, and only one of those two numbers is a promise. Attribution is what
-        counts toward the principal's aggregate. Entitlement is what the principal may
-        actually claim. Below, one composition, drawn as one edge carrying both.
+        A composition is a directed edge from a source account to a principal, carrying two
+        separate numbers. Attribution is what counts toward the principal's aggregate.
+        Entitlement is what the principal may actually claim. They are not the same quantity,
+        and only entitlement is conserved. Below, one composition, drawn as one edge carrying
+        both.
       </p>
 
       <CompositionDiagram />
