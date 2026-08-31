@@ -32,6 +32,19 @@ const CONTENT_ROOT = join(findRepoRoot(), 'website/docs/content');
 const REPO_BLOB = 'https://github.com/nokto-network/nokto/blob/main';
 const REPO_RAW = 'https://raw.githubusercontent.com/nokto-network/nokto/main';
 
+/**
+ * The docs site's own landing page (pageKey "site/index") is the one page
+ * routed at the docs root ("/") rather than at the URL its file position
+ * would otherwise produce ("/site/"). Without this, a static export has no
+ * index.html at all — every link from the hub into the docs, and the bare
+ * origin docs.noktoprotocol.org/, lands on the 404 page. Every other page
+ * under site/ and governance/ keeps the URL its position implies; only this
+ * one file is special-cased. pageKeyToHref in lib/nav.ts and
+ * scripts/collect-content.mjs carry the matching special case, since they
+ * compute the same page's href for the sidebar, pager, and search index.
+ */
+const DOCS_ROOT_REPO_PATH = 'docs/site/index.md';
+
 function walkMarkdownFiles(dir: string, base: string[] = []): { slug: string[]; filePath: string }[] {
   const found: { slug: string[]; filePath: string }[] = [];
   for (const dirent of readdirSync(dir, { withFileTypes: true })) {
@@ -87,8 +100,9 @@ function loadPages(): Map<string, DocPage> {
     // repository layout instead of the generated one.
     const repoRelPath = `docs/${relFromContent}`;
     const pageKey = relFromContent.replace(/\.mdx?$/, '');
+    const routeSlug = repoRelPath === DOCS_ROOT_REPO_PATH ? [] : slug;
 
-    pages.set(slug.join('/'), { slug, title, body: content, repoRelPath, pageKey });
+    pages.set(routeSlug.join('/'), { slug: routeSlug, title, body: content, repoRelPath, pageKey });
   }
 
   return pages;
@@ -142,7 +156,11 @@ function resolveHref(href: string, fromRepoRelPath: string): string {
   if (!pathPart) return href;
 
   const { resolved, slug } = resolveRepoTarget(pathPart, fromRepoRelPath);
-  const target = slug ? `/${slug.join('/')}/` : `${REPO_BLOB}/${resolved}`;
+  // `slug` is an array when the target is a collected page — including the
+  // empty array for the docs root — so this must check for that with
+  // `undefined`, not truthiness: `[]` is itself truthy, and
+  // `` `/${[].join('/')}/ ` `` would render as "//" instead of "/".
+  const target = slug === undefined ? `${REPO_BLOB}/${resolved}` : slug.length === 0 ? '/' : `/${slug.join('/')}/`;
 
   return hash ? `${target}#${hash}` : target;
 }

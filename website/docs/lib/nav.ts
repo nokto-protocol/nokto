@@ -31,9 +31,15 @@ export const NAV_TITLES: Record<string, string> = resolved.titles;
  * is dropped, mirroring the pretty-URL slug the [[...slug]] page computes
  * for the same file — see collect-content.mjs's own pageKeyToHref, which
  * this must stay identical to.
+ *
+ * "site/index" is special-cased to "/" for the same reason "index" is:
+ * that file is the docs site's landing page, routed at the docs root by
+ * [[...slug]]/page.tsx's DOCS_ROOT_REPO_PATH rather than at "/site/", which
+ * is where its position in content/ would otherwise put it.
  */
 export function pageKeyToHref(pageKey: string): string {
-  const withoutIndex = pageKey === 'index' ? '' : pageKey.replace(/(^|\/)index$/, '');
+  if (pageKey === 'index' || pageKey === 'site/index') return '/';
+  const withoutIndex = pageKey.replace(/(^|\/)index$/, '');
   return `/${withoutIndex}`.replace(/\/+/g, '/').replace(/\/?$/, '/');
 }
 

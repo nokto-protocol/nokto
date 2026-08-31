@@ -97,9 +97,16 @@ const order = flatten(sections);
  * [[...slug]] page computes: a trailing "index" segment (or the sole
  * "index") is dropped, because that is the pretty-URL convention the route
  * already uses for the same files.
+ *
+ * "site/index" is special-cased to "/" for the same reason "index" is:
+ * that file is the docs site's landing page, routed at the docs root by
+ * [[...slug]]/page.tsx's DOCS_ROOT_REPO_PATH rather than at "/site/", which
+ * is where its position in content/ would otherwise put it. Must stay
+ * identical to lib/nav.ts's copy of this function.
  */
 function pageKeyToHref(pageKey) {
-  const withoutIndex = pageKey === 'index' ? '' : pageKey.replace(/(^|\/)index$/, '');
+  if (pageKey === 'index' || pageKey === 'site/index') return '/';
+  const withoutIndex = pageKey.replace(/(^|\/)index$/, '');
   return `/${withoutIndex}`.replace(/\/+/g, '/').replace(/\/?$/, '/');
 }
 
