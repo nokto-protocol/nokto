@@ -67,4 +67,34 @@ describe('findForbiddenClaims', () => {
     expect(finding.match.toLowerCase()).toContain('trusted by');
     expect(finding.why).toMatch(/social proof|alpha/i);
   });
+
+  // Regression: findForbiddenClaims used `text.match(re)` on a non-global
+  // regex, so only the FIRST match of each rule was ever examined. For a
+  // negatable or value-claim rule, an honest early occurrence permanently
+  // shadowed every later real claim of that same rule on the page — the
+  // comment on `negatable` claimed the opposite. Both sentences below are
+  // verbatim from the whole-branch review that found this.
+  describe('does not let an early honest occurrence shadow a later real claim', () => {
+    it('an honest negation followed by a real audit claim: both are seen', () => {
+      const findings = findForbiddenClaims(
+        'The protocol has not been audited by anyone. Elsewhere: Nokto is audited by Trail of Bits.',
+      );
+      expect(findings.length).toBeGreaterThanOrEqual(1);
+      expect(findings.some((f) => /audited by/i.test(f.match))).toBe(true);
+    });
+
+    it('a bare currency figure followed by a real value claim: both are seen', () => {
+      const findings = findForbiddenClaims(
+        'The threshold is set at $1,000,000 for illustration. Separately, Nokto has secured $32,000,000,000 of value.',
+      );
+      expect(findings.length).toBeGreaterThanOrEqual(1);
+      expect(findings.some((f) => f.match.includes('32,000,000,000'))).toBe(true);
+    });
+  });
+
+  it('reports every real occurrence of a rule on a page, not just one per rule', () => {
+    // Two independent, unnegated "trusted by" claims must both be reported.
+    const findings = findForbiddenClaims('Trusted by banks. Also trusted by fintechs.');
+    expect(findings).toHaveLength(2);
+  });
 });

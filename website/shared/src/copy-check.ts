@@ -12,7 +12,10 @@ interface Rule {
    * "has not", ...) within NEGATION_WINDOW characters is suppressed. Only
    * set on rules whose honest phrasing is a negated form of the claim
    * itself — e.g. "has not been audited by" — so a real, unnegated claim
-   * elsewhere in the same page is still caught.
+   * elsewhere in the same page is still caught. Negation is evaluated per
+   * occurrence: every match of the rule on the page is checked
+   * independently, so an early negated instance never shadows a later,
+   * real, unnegated claim of the same rule.
    */
   negatable?: boolean;
   /**
@@ -100,12 +103,18 @@ function hasValueClaimContext(text: string, index: number, matchLength: number):
 export function findForbiddenClaims(text: string): Finding[] {
   const findings: Finding[] = [];
   for (const { re, why, negatable, requiresValueClaim } of RULES) {
-    const m = text.match(re);
-    if (!m) continue;
-    const index = m.index ?? 0;
-    if (negatable && isNegated(text, index)) continue;
-    if (requiresValueClaim && !hasValueClaimContext(text, index, m[0].length)) continue;
-    findings.push({ pattern: re.source, match: m[0], why });
+    // Every occurrence of the rule on the page is examined independently —
+    // not just the first — so an early honest (negated, or non-claim)
+    // instance never shadows a later real claim of the same rule. `re` may
+    // lack the `g` flag (matchAll requires it), so a fresh global copy is
+    // built from its source rather than mutating the rule itself.
+    const globalRe = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+    for (const m of text.matchAll(globalRe)) {
+      const index = m.index ?? 0;
+      if (negatable && isNegated(text, index)) continue;
+      if (requiresValueClaim && !hasValueClaimContext(text, index, m[0].length)) continue;
+      findings.push({ pattern: re.source, match: m[0], why });
+    }
   }
   return findings;
 }

@@ -43,8 +43,20 @@ function decodeEntities(str) {
 // of elements like <title>...</title>, since only the tags themselves are
 // removed). Not a full HTML parser — good enough for scanning statically
 // exported pages for forbidden prose.
+//
+// Every tag is replaced with a space, which is right for block boundaries
+// ("</p><p>" must not glue two paragraphs together) but wrong for inline
+// formatting inside one phrase: "<strong>production</strong>-ready" strips
+// to "production -ready" — a space appears before the hyphen where the
+// source had none, which is enough to dodge a pattern like
+// /\bproduction[- ]ready\b/ that expects exactly one separator character.
+// After collapsing whitespace, undo exactly that: a space next to a hyphen
+// is removed only when the hyphen has no space on its OTHER side (i.e. it
+// was directly attached to text outside the tag). Genuine prose use of a
+// hyphen as a dash ("the plan - not written yet") has a space on both
+// sides and is left alone.
 function stripTags(html) {
-  return decodeEntities(
+  const text = decodeEntities(
     html
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -52,6 +64,9 @@ function stripTags(html) {
   )
     .replace(/\s+/g, ' ')
     .trim();
+  return text
+    .replace(/(\S)\s+-(?=\S)/g, '$1-')
+    .replace(/(?<=\S)-\s+(\S)/g, '-$1');
 }
 
 // Text content only covers what renders between tags. A claim can also live
@@ -135,7 +150,14 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Guarded so this module can be imported for tests (see
+// check-site-copy.test.mjs) without triggering a scan of the real build
+// output or a process.exit call.
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+export { stripTags, extractAttributeText, decodeEntities };
