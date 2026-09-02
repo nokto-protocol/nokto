@@ -5,6 +5,7 @@ import {
   assertCurrentIsNewest,
   assertIndexListsAll,
   assertToolchainMatches,
+  assertToolchainRendered,
   newestRelease,
   validateReleasePage,
 } from '../src/release.js';
@@ -140,6 +141,76 @@ describe('assertToolchainMatches', () => {
   it('ignores the observed block', () => {
     const r = record({ observed: { node: '99.0.0', anything: 'else' } });
     expect(() => assertToolchainMatches(parseToolchain(toolchain), r.toolchain, 'ctx')).not.toThrow();
+  });
+});
+
+describe('assertToolchainRendered', () => {
+  const frozen = parseToolchain(toolchain);
+
+  /** A page body whose "Verified against" section holds `rows`. */
+  function page(rows: string): string {
+    return [
+      '## Status and scope',
+      '',
+      'prose',
+      '',
+      '## Verified against',
+      '',
+      rows,
+      '',
+      '## Known blockers',
+      '',
+      // A stale version left in a later section must not satisfy the check:
+      // only the table a reader reads for the matrix counts.
+      'The older toolchain emits 0.16.0.',
+      '',
+    ].join('\n');
+  }
+
+  const complete = [
+    '| `compact` CLI | 0.5.2 |',
+    '| Compact compiler | 0.34.0 |',
+    '| Compact language version | 0.26.0 |',
+    '| `@midnight-ntwrk/compact-runtime` | 0.19.0 |',
+    '| pnpm | 11.3.0 |',
+    '| Node | >=22 |',
+  ].join('\n');
+
+  it('passes when the section states every frozen version', () => {
+    expect(() => assertToolchainRendered('site/releases/v0.1.0', frozen, page(complete))).not.toThrow();
+  });
+
+  // The failure this exists for: a pin bumped in the manifest and the
+  // frontmatter, and forgotten in the table a reader actually reads.
+  it('names the field the section never states', () => {
+    const stale = complete.replace('| pnpm | 11.3.0 |', '| pnpm | 10.0.0 |');
+    expect(() => assertToolchainRendered('site/releases/v0.1.0', frozen, page(stale))).toThrow(
+      /pnpm = 11\.3\.0.*Verified against/s,
+    );
+  });
+
+  it('names the npm pin the section never states', () => {
+    const missing = complete.replace('| `@midnight-ntwrk/compact-runtime` | 0.19.0 |\n', '');
+    expect(() => assertToolchainRendered('site/releases/v0.1.0', frozen, page(missing))).toThrow(
+      /npm\.@midnight-ntwrk\/compact-runtime = 0\.19\.0/,
+    );
+  });
+
+  // The section ends at the next H2. A version stated further down the page
+  // says nothing about the matrix, and must not stand in for a missing row.
+  it('does not accept a version stated only in a later section', () => {
+    const withoutRuntime = complete.replace('| `@midnight-ntwrk/compact-runtime` | 0.19.0 |\n', '');
+    const body = page(withoutRuntime).replace('The older toolchain emits 0.16.0.', 'This contract is compiled against 0.19.0.');
+    expect(body).toContain('0.19.0');
+    expect(() => assertToolchainRendered('site/releases/v0.1.0', frozen, body)).toThrow(
+      /compact-runtime = 0\.19\.0/,
+    );
+  });
+
+  it('throws when the page has no "Verified against" section at all', () => {
+    expect(() => assertToolchainRendered('site/releases/v0.1.0', frozen, '## Status and scope\n\nprose\n')).toThrow(
+      /no "## Verified against" section/,
+    );
   });
 });
 

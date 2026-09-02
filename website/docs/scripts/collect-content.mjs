@@ -5,6 +5,7 @@ import {
   assertCurrentIsNewest,
   assertIndexListsAll,
   assertToolchainMatches,
+  assertToolchainRendered,
   classifySubtree,
   collectNips,
   findRepoRoot,
@@ -118,12 +119,20 @@ const order = flatten(sections);
  * loadNav applies to the sidebar, for the same reason.
  */
 const RELEASES = 'site/releases/';
-const releaseRecords = collectedFiles
+const releasePages = collectedFiles
   .filter(({ pageKey }) => pageKey.startsWith(RELEASES) && pageKey !== `${RELEASES}index`)
   .map(({ pageKey, filePath }) => {
     const { data, content } = matter(readFileSync(filePath, 'utf8'));
-    return validateReleasePage(pageKey, data, content);
+    return { record: validateReleasePage(pageKey, data, content), body: content };
   });
+const releaseRecords = releasePages.map(({ record }) => record);
+
+// Every page, frozen ones included: this compares a page's own table against
+// its own frontmatter, so it is a statement about that page alone and stays
+// true forever once it is true once.
+for (const { record, body } of releasePages) {
+  assertToolchainRendered(record.pageKey, record.toolchain, body);
+}
 
 assertCurrentIsNewest(releaseRecords);
 

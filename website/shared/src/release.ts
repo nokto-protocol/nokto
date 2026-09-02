@@ -163,6 +163,53 @@ export function assertToolchainMatches(manifest: Toolchain, frozen: Toolchain, c
   }
 }
 
+/**
+ * The body of one H2 section — everything after its heading line, up to the
+ * next H2 or the end of the page. Null when the page has no such heading.
+ */
+function sectionBody(body: string, heading: string): string | null {
+  const lines = body.split('\n');
+  const start = lines.findIndex((line) => line.match(/^##\s+(.+?)\s*$/)?.[1] === heading);
+  if (start === -1) return null;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^##\s+/.test(line));
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n');
+}
+
+/**
+ * Every version the frontmatter freezes must also appear in the prose a reader
+ * actually reads.
+ *
+ * `assertToolchainMatches` compares the manifest against the frontmatter, and
+ * the frontmatter never renders. The "Verified against" table is retyped by
+ * hand, so without this a pin can be bumped in the manifest, the frontmatter,
+ * and nowhere else — the build passes while the published page states a
+ * version the repository does not use. That is the exact failure this record
+ * exists to prevent, on the page that exists to prevent it.
+ *
+ * This proves presence, not layout: each version string appears somewhere in
+ * that section. It deliberately does not parse the table into cells — a check
+ * that claimed to verify the pairing of package to version would have to
+ * understand markdown tables, and would fail on the first row written
+ * differently. Presence catches the forgotten row, which is the failure that
+ * actually happens.
+ */
+export function assertToolchainRendered(pageKey: string, toolchain: Toolchain, body: string): void {
+  const heading = 'Verified against';
+  const section = sectionBody(body, heading);
+  if (section === null) {
+    throw new Error(`${pageKey}: no "## ${heading}" section to check the frozen toolchain against`);
+  }
+  for (const [field, value] of flatten(toolchain)) {
+    if (!section.includes(value)) {
+      throw new Error(
+        `${pageKey}: the frontmatter freezes ${field} = ${value}, but "## ${heading}" never ` +
+          `states it. The table a reader sees is written by hand — update it with the pin.`,
+      );
+    }
+  }
+}
+
 export function assertIndexListsAll(indexBody: string, records: ReleaseRecord[]): void {
   for (const r of records) {
     const link = `](v${r.version}.md)`;
