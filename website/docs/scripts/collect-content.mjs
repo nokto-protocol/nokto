@@ -1,7 +1,19 @@
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import matter from 'gray-matter';
-import { classifySubtree, findRepoRoot, loadNav, flatten, collectNips } from '@nokto-protocol/site-shared';
+import {
+  assertCurrentIsNewest,
+  assertIndexListsAll,
+  assertToolchainMatches,
+  classifySubtree,
+  collectNips,
+  findRepoRoot,
+  flatten,
+  loadNav,
+  newestRelease,
+  parseToolchain,
+  validateReleasePage,
+} from '@nokto-protocol/site-shared';
 
 const root = findRepoRoot();
 const dest = join(root, 'website/docs/content');
@@ -91,6 +103,37 @@ const navJson = JSON.parse(readFileSync(join(root, 'docs/site/nav.json'), 'utf8'
 // governance/nip/ exemption on the "orphan" half of this check.
 const sections = loadNav(navJson, existingPages);
 const order = flatten(sections);
+
+/**
+ * Release records are validated here, where the collected tree and the
+ * repository root are both in hand.
+ *
+ * Structure is checked on every release page; the toolchain matrix is checked
+ * on the newest one only. Older records are frozen by design — they state what
+ * was true at a version, and re-checking them against today's pins would
+ * either fail forever or invite someone to edit history until it passed.
+ *
+ * A failure here stops the build rather than publishing a record that no
+ * longer describes the repository it ships with. That is the same rule
+ * loadNav applies to the sidebar, for the same reason.
+ */
+const RELEASES = 'site/releases/';
+const releaseRecords = collectedFiles
+  .filter(({ pageKey }) => pageKey.startsWith(RELEASES) && pageKey !== `${RELEASES}index`)
+  .map(({ pageKey, filePath }) => {
+    const { data, content } = matter(readFileSync(filePath, 'utf8'));
+    return validateReleasePage(pageKey, data, content);
+  });
+
+assertCurrentIsNewest(releaseRecords);
+
+const releaseIndex = matter(readFileSync(join(dest, 'site/releases/index.md'), 'utf8')).content;
+assertIndexListsAll(releaseIndex, releaseRecords);
+
+const current = newestRelease(releaseRecords);
+const manifest = parseToolchain(JSON.parse(readFileSync(join(root, 'toolchain.json'), 'utf8')));
+assertToolchainMatches(manifest, current.toolchain, `docs/site/releases/v${current.version}.md`);
+console.log(`validated ${releaseRecords.length} release record(s); current is v${current.version}`);
 
 /**
  * pageKey -> the site route that serves it. Mirrors the slug the
