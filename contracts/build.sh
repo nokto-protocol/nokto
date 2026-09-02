@@ -32,8 +32,13 @@ check_version() {
   fi
 }
 
-check_version "compact CLI"      "$(pin cli)"      "$(compact --version | head -1 | awk '{print $NF}')"
-check_version "Compact compiler" "$(pin compiler)" "$(compact compile --version | head -1 | awk '{print $NF}')"
+expected_cli="$(pin cli)"
+expected_compiler="$(pin compiler)"
+actual_cli="$(compact --version | head -1 | awk '{print $NF}')"
+actual_compiler="$(compact compile --version | head -1 | awk '{print $NF}')"
+
+check_version "compact CLI"      "$expected_cli"      "$actual_cli"
+check_version "Compact compiler" "$expected_compiler" "$actual_compiler"
 
 compile() {
   printf '  %-28s ' "$(basename "$1")"
