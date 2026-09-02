@@ -9,6 +9,32 @@ cd "$(dirname "$0")"
 ZK="--skip-zk"
 [[ "${1:-}" == "--zk" ]] && ZK=""
 
+# The toolchain is pinned in ../toolchain.json and frozen per release under
+# docs/site/releases/. Assert it before compiling, so a silently upgraded
+# compiler cannot produce artefacts no record describes.
+#
+# Both output formats were established by running the commands, not recalled:
+#   compact --version          -> "compact 0.5.2"
+#   compact compile --version  -> "0.34.0"
+# Taking the last whitespace-separated field of the first line is correct for
+# both, and survives a future "compact CLI 0.6.0"-style prefix change.
+pin() {
+  node -p "JSON.parse(require('fs').readFileSync('../toolchain.json','utf8')).compact.$1"
+}
+
+check_version() {
+  local what="$1" expected="$2" actual="$3"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "toolchain mismatch: $what is $actual, but ../toolchain.json pins $expected." >&2
+    echo "Install the pinned version, or bump toolchain.json and redo the current" >&2
+    echo "release record under docs/site/releases/ — a bump is not a release." >&2
+    exit 1
+  fi
+}
+
+check_version "compact CLI"      "$(pin cli)"      "$(compact --version | head -1 | awk '{print $NF}')"
+check_version "Compact compiler" "$(pin compiler)" "$(compact compile --version | head -1 | awk '{print $NF}')"
+
 compile() {
   printf '  %-28s ' "$(basename "$1")"
   compact compile $ZK "$1" "managed/$2" >/dev/null
