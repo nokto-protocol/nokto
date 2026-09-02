@@ -71,9 +71,8 @@ published as compiled JavaScript from `dist/` — run
 ## The allowlist
 
 `docs/` at the repository root holds more than reference material — it also
-holds internal design specs, execution plans written for implementers, and
-measurement notes that are honest but not meant for a reader following the
-docs site. `collect-content.mjs` does not glob `docs/**`; it classifies each
+holds internal design specs and execution plans written for implementers.
+`collect-content.mjs` does not glob `docs/**`; it classifies each
 top-level subtree of `docs/` against `website/shared/src/allowlist.ts`
 before copying anything:
 
