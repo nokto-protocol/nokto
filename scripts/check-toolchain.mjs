@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   assertLanguagePragmas,
+  assertMidnightDepsPinned,
   assertNpmPins,
   assertRootFields,
   parsePragma,
@@ -76,9 +77,17 @@ async function collectPragmaSites() {
   return sites;
 }
 
-const toolchain = parseToolchain(await readJson('toolchain.json'));
+// Empty on purpose. A Midnight dependency left out of the manifest is a hole
+// in what the release record can honestly claim, so the list stays empty until
+// there is a reason to write one down — and then the reason is written down
+// beside the name. See assertMidnightDepsPinned for when that is right.
+const UNPINNED_MIDNIGHT_DEPS = [];
 
-assertNpmPins(toolchain, await collectDepSites());
+const toolchain = parseToolchain(await readJson('toolchain.json'));
+const depSites = await collectDepSites();
+
+assertNpmPins(toolchain, depSites);
+assertMidnightDepsPinned(toolchain, depSites, UNPINNED_MIDNIGHT_DEPS);
 assertLanguagePragmas(toolchain, await collectPragmaSites());
 assertRootFields(toolchain, await readJson('package.json'));
 

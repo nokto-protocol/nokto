@@ -157,6 +157,44 @@ export function assertNpmPins(tc: Toolchain, sites: DepSite[]): void {
   }
 }
 
+/** The npm scope every package published by Midnight lives under. */
+export const MIDNIGHT_SCOPE = '@midnight-ntwrk/';
+
+/**
+ * The other direction from `assertNpmPins`: every direct `@midnight-ntwrk/*`
+ * dependency the workspace declares must be pinned by the manifest.
+ *
+ * Without this, a new Midnight dependency can be added at any version and
+ * every check stays green — the manifest would describe a shrinking fraction
+ * of the stack while the release record kept claiming the whole of it.
+ * Midnight is the volatile input; a pin that nobody added protects nothing.
+ *
+ * `exempt` is empty by default and exists so a deliberately unpinned package
+ * is recorded as a decision rather than an oversight. An exemption is right
+ * only when a dependency's version cannot invalidate anything a release
+ * record states — a tool used to build, never to verify, or a package
+ * deliberately tracked at a floating range because nothing was measured
+ * against it. Anything a stated result was produced with belongs in the
+ * manifest, not here.
+ */
+export function assertMidnightDepsPinned(
+  tc: Toolchain,
+  sites: DepSite[],
+  exempt: readonly string[] = [],
+): void {
+  const pinned = new Set(Object.keys(tc.npm));
+  const exempted = new Set(exempt);
+  for (const site of sites) {
+    if (!site.name.startsWith(MIDNIGHT_SCOPE)) continue;
+    if (pinned.has(site.name) || exempted.has(site.name)) continue;
+    throw new Error(
+      `${site.pkg}/package.json ${site.field} declares ${site.name}@${site.version}, but ` +
+        `toolchain.json pins no version for it. Add the pin and record it in the current ` +
+        `release page, or list the package as a deliberate exemption.`,
+    );
+  }
+}
+
 /**
  * `context` names the source of `tc` in the malformed-version error below,
  * the same way `parseToolchain`'s own `context` parameter does — it defaults

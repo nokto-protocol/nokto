@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertLanguagePragmas,
+  assertMidnightDepsPinned,
   assertNpmPins,
   assertRootFields,
   parsePragma,
@@ -65,6 +66,48 @@ describe('assertNpmPins', () => {
   });
 });
 
+describe('assertMidnightDepsPinned', () => {
+  const wallet = {
+    pkg: 'e2e',
+    field: 'dependencies',
+    name: '@midnight-ntwrk/wallet-sdk-facade',
+    version: '4.0.1',
+  };
+
+  it('passes when every Midnight dependency appears in the manifest', () => {
+    const sites = [
+      { pkg: 'contracts', field: 'dependencies', name: '@midnight-ntwrk/compact-runtime', version: '0.19.0' },
+    ];
+    expect(() => assertMidnightDepsPinned(parseToolchain(manifest), sites)).not.toThrow();
+  });
+
+  // The failure this exists for: a dependency added to a workspace package and
+  // never added to the manifest. assertNpmPins cannot see it — it only walks
+  // the manifest — so without this the pin set silently stops describing the
+  // stack the record claims to have been verified against.
+  it('names the package that the manifest does not pin', () => {
+    expect(() => assertMidnightDepsPinned(parseToolchain(manifest), [wallet])).toThrow(
+      /e2e.*wallet-sdk-facade@4\.0\.1.*pins no version/s,
+    );
+  });
+
+  it('accepts an unpinned dependency that is listed as exempt', () => {
+    expect(() =>
+      assertMidnightDepsPinned(parseToolchain(manifest), [wallet], [
+        '@midnight-ntwrk/wallet-sdk-facade',
+      ]),
+    ).not.toThrow();
+  });
+
+  // Only the Midnight scope is volatile enough to be worth pinning this way.
+  // Everything else is ordinary dependency management and stays out of the
+  // manifest, so it must not be dragged into this check.
+  it('ignores dependencies outside the Midnight scope', () => {
+    const sites = [{ pkg: 'website/shared', field: 'devDependencies', name: 'vitest', version: '3.2.7' }];
+    expect(() => assertMidnightDepsPinned(parseToolchain(manifest), sites)).not.toThrow();
+  });
+});
+
 describe('assertLanguagePragmas', () => {
   it('passes when every pragma matches the manifest major.minor', () => {
     const sites = [{ file: 'contracts/account/account.compact', version: '0.26' }];
@@ -100,6 +143,7 @@ describe('assertLanguagePragmas', () => {
       assertLanguagePragmas(parseToolchain(bad), sites, 'site/releases/v0.1.0 frontmatter'),
     ).toThrow(/^site\/releases\/v0\.1\.0 frontmatter:.*"26"/s);
   });
+
 });
 
 describe('assertRootFields', () => {
