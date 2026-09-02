@@ -43,6 +43,9 @@ boundary between the protocol and anything built above it.
 - **[Reference](reference/operations.md)** — the five operations, the
   predicate registry, the signed message layout, and the ten invariants
   (eight enforced in-circuit, two by process).
+- **[Releases](releases/index.md)** — what is true of the protocol at the
+  current version, the toolchain it was verified against, and what is not yet
+  demonstrated.
 - **[Governance](../governance/SCOPE.md)** — what is part of the protocol
   and what is built above it, and how changes to the consensus surface are
   proposed.
