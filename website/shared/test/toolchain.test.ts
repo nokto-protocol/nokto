@@ -90,14 +90,14 @@ describe('assertLanguagePragmas', () => {
     );
   });
 
-  // A release page's frozen matrix runs through the same parseToolchain code
-  // path as the manifest. A malformed value there must blame the page, not
-  // toolchain.json, which never saw it.
-  it('names the real source instead of the manifest when the parsed value came from elsewhere', () => {
+  // A release page's frozen matrix runs through this same function. A
+  // malformed value there must blame the page, not toolchain.json, which
+  // never saw it — the explicit third argument is how the caller says which.
+  it('names the given context instead of the manifest when one is passed', () => {
     const bad = { ...manifest, compact: { ...manifest.compact, language: '26' } };
     const sites = [{ file: 'contracts/account/account.compact', version: '0.26' }];
     expect(() =>
-      assertLanguagePragmas(parseToolchain(bad, 'site/releases/v0.1.0 frontmatter'), sites),
+      assertLanguagePragmas(parseToolchain(bad), sites, 'site/releases/v0.1.0 frontmatter'),
     ).toThrow(/^site\/releases\/v0\.1\.0 frontmatter:.*"26"/s);
   });
 });

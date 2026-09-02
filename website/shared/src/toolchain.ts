@@ -76,14 +76,6 @@ function requireObject(
 }
 
 /**
- * Where a parsed Toolchain came from, keyed by object identity. Populated by
- * parseToolchain and read back by assertLanguagePragmas so a downstream error
- * can name the real source without adding a parameter that would ripple into
- * scripts/check-toolchain.mjs's call site.
- */
-const origin = new WeakMap<Toolchain, string>();
-
-/**
  * `context` names what is being parsed, and appears at the front of every
  * error. It defaults to the manifest because that is the common case, but a
  * release page's frozen matrix has the same shape and is parsed by the same
@@ -118,7 +110,6 @@ export function parseToolchain(raw: unknown, context = 'toolchain.json'): Toolch
     pnpm: requireString(root, 'pnpm', 'pnpm', context),
     npm,
   };
-  origin.set(result, context);
   return result;
 }
 
@@ -166,8 +157,14 @@ export function assertNpmPins(tc: Toolchain, sites: DepSite[]): void {
   }
 }
 
-export function assertLanguagePragmas(tc: Toolchain, sites: PragmaSite[]): void {
-  const expected = majorMinor(tc.compact.language, origin.get(tc) ?? 'toolchain.json');
+/**
+ * `context` names the source of `tc` in the malformed-version error below,
+ * the same way `parseToolchain`'s own `context` parameter does — it defaults
+ * to the manifest, but a release page's frozen matrix reaches this through
+ * the same function and must not be blamed on toolchain.json.
+ */
+export function assertLanguagePragmas(tc: Toolchain, sites: PragmaSite[], context = 'toolchain.json'): void {
+  const expected = majorMinor(tc.compact.language, context);
   for (const site of sites) {
     if (site.version !== expected) {
       throw new Error(
