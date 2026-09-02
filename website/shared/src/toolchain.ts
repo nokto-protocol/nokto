@@ -76,6 +76,14 @@ function requireObject(
 }
 
 /**
+ * Where a parsed Toolchain came from, keyed by object identity. Populated by
+ * parseToolchain and read back by assertLanguagePragmas so a downstream error
+ * can name the real source without adding a parameter that would ripple into
+ * scripts/check-toolchain.mjs's call site.
+ */
+const origin = new WeakMap<Toolchain, string>();
+
+/**
  * `context` names what is being parsed, and appears at the front of every
  * error. It defaults to the manifest because that is the common case, but a
  * release page's frozen matrix has the same shape and is parsed by the same
@@ -100,7 +108,7 @@ export function parseToolchain(raw: unknown, context = 'toolchain.json'): Toolch
     throw new Error(`${context}: "npm" declares no pins`);
   }
 
-  return {
+  const result: Toolchain = {
     compact: {
       cli: requireString(compact, 'cli', 'compact.cli', context),
       compiler: requireString(compact, 'compiler', 'compact.compiler', context),
@@ -110,6 +118,8 @@ export function parseToolchain(raw: unknown, context = 'toolchain.json'): Toolch
     pnpm: requireString(root, 'pnpm', 'pnpm', context),
     npm,
   };
+  origin.set(result, context);
+  return result;
 }
 
 const PRAGMA = /^\s*pragma\s+language_version\s*>=\s*([0-9]+\.[0-9]+)(?:\.[0-9]+)?\s*;/m;
@@ -123,10 +133,15 @@ export function parsePragma(source: string): string | null {
   return source.match(PRAGMA)?.[1] ?? null;
 }
 
-/** Major.minor of a full version string: "0.26.0" -> "0.26". */
-function majorMinor(version: string): string {
+/**
+ * Major.minor of a full version string: "0.26.0" -> "0.26". `context` names
+ * the source of `version` in the error — the manifest by default, but a
+ * release page's frozen matrix reaches this through the same code path and
+ * must not be blamed on toolchain.json.
+ */
+function majorMinor(version: string, context: string): string {
   const parts = version.split('.');
-  if (parts.length < 2) throw new Error(`toolchain.json: "${version}" is not a major.minor.patch version`);
+  if (parts.length < 2) throw new Error(`${context}: "${version}" is not a major.minor.patch version`);
   return `${parts[0]}.${parts[1]}`;
 }
 
@@ -152,7 +167,7 @@ export function assertNpmPins(tc: Toolchain, sites: DepSite[]): void {
 }
 
 export function assertLanguagePragmas(tc: Toolchain, sites: PragmaSite[]): void {
-  const expected = majorMinor(tc.compact.language);
+  const expected = majorMinor(tc.compact.language, origin.get(tc) ?? 'toolchain.json');
   for (const site of sites) {
     if (site.version !== expected) {
       throw new Error(

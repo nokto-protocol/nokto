@@ -77,6 +77,29 @@ describe('assertLanguagePragmas', () => {
       /identity\.compact.*0\.23.*0\.26/s,
     );
   });
+
+  // compact.language has no format check in parseToolchain — any non-empty
+  // string passes — so a value with no minor component only fails here, and
+  // the error must blame the manifest it actually came from, not a release
+  // page that happens to share this code path.
+  it('names toolchain.json when compact.language has no minor component', () => {
+    const bad = { ...manifest, compact: { ...manifest.compact, language: '26' } };
+    const sites = [{ file: 'contracts/account/account.compact', version: '0.26' }];
+    expect(() => assertLanguagePragmas(parseToolchain(bad), sites)).toThrow(
+      /toolchain\.json.*"26".*major\.minor\.patch/s,
+    );
+  });
+
+  // A release page's frozen matrix runs through the same parseToolchain code
+  // path as the manifest. A malformed value there must blame the page, not
+  // toolchain.json, which never saw it.
+  it('names the real source instead of the manifest when the parsed value came from elsewhere', () => {
+    const bad = { ...manifest, compact: { ...manifest.compact, language: '26' } };
+    const sites = [{ file: 'contracts/account/account.compact', version: '0.26' }];
+    expect(() =>
+      assertLanguagePragmas(parseToolchain(bad, 'site/releases/v0.1.0 frontmatter'), sites),
+    ).toThrow(/^site\/releases\/v0\.1\.0 frontmatter:.*"26"/s);
+  });
 });
 
 describe('assertRootFields', () => {
