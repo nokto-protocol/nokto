@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assertLanguagePragmas,
+  assertNpmPins,
+  assertRootFields,
+  parsePragma,
+  parseToolchain,
+} from '../src/toolchain.js';
+
+const manifest = {
+  compact: { cli: '0.5.2', compiler: '0.34.0', language: '0.26.0' },
+  node: '>=22',
+  pnpm: '11.3.0',
+  npm: { '@midnight-ntwrk/compact-runtime': '0.19.0' },
+};
+
+describe('parseToolchain', () => {
+  it('returns the manifest when every field is present and typed', () => {
+    const tc = parseToolchain(manifest);
+    expect(tc.compact.compiler).toBe('0.34.0');
+    expect(tc.npm['@midnight-ntwrk/compact-runtime']).toBe('0.19.0');
+  });
+
+  it('throws when a compact pin is missing', () => {
+    const bad = { ...manifest, compact: { cli: '0.5.2', compiler: '0.34.0' } };
+    expect(() => parseToolchain(bad)).toThrow(/compact\.language/);
+  });
+
+  it('throws when an npm pin is not a string', () => {
+    const bad = { ...manifest, npm: { '@midnight-ntwrk/compact-runtime': 19 } };
+    expect(() => parseToolchain(bad)).toThrow(/@midnight-ntwrk\/compact-runtime/);
+  });
+});
+
+describe('parsePragma', () => {
+  it('reads the declared language version', () => {
+    expect(parsePragma('pragma language_version >= 0.26;\n\nimport X;')).toBe('0.26');
+  });
+
+  // contracts/parts/*.compact are include fragments: no pragma, and they rely
+  // on the includer's imports. They are exempt, not failures.
+  it('returns null for a file that declares no pragma', () => {
+    expect(parsePragma('export circuit foo(): [] { }')).toBeNull();
+  });
+});
+
+describe('assertNpmPins', () => {
+  const sites = [
+    { pkg: 'contracts', field: 'dependencies', name: '@midnight-ntwrk/compact-runtime', version: '0.19.0' },
+    { pkg: 'e2e', field: 'dependencies', name: '@midnight-ntwrk/compact-runtime', version: '0.19.0' },
+  ];
+
+  it('passes when every occurrence pins the manifest version', () => {
+    expect(() => assertNpmPins(parseToolchain(manifest), sites)).not.toThrow();
+  });
+
+  it('names the package and field when one occurrence drifts', () => {
+    const drifted = [sites[0], { ...sites[1], version: '0.20.0' }];
+    expect(() => assertNpmPins(parseToolchain(manifest), drifted)).toThrow(/e2e.*dependencies.*0\.20\.0/s);
+  });
+
+  // A pin nothing depends on is a pin nothing protects.
+  it('throws when a manifest key is not a direct dependency anywhere', () => {
+    expect(() => assertNpmPins(parseToolchain(manifest), [])).toThrow(/not a direct dependency/);
+  });
+});
+
+describe('assertLanguagePragmas', () => {
+  it('passes when every pragma matches the manifest major.minor', () => {
+    const sites = [{ file: 'contracts/account/account.compact', version: '0.26' }];
+    expect(() => assertLanguagePragmas(parseToolchain(manifest), sites)).not.toThrow();
+  });
+
+  it('names the file when a pragma disagrees with the manifest', () => {
+    const sites = [{ file: 'contracts/lib/identity.compact', version: '0.23' }];
+    expect(() => assertLanguagePragmas(parseToolchain(manifest), sites)).toThrow(
+      /identity\.compact.*0\.23.*0\.26/s,
+    );
+  });
+});
+
+describe('assertRootFields', () => {
+  it('passes when engines and packageManager match', () => {
+    expect(() =>
+      assertRootFields(parseToolchain(manifest), {
+        engines: { node: '>=22' },
+        packageManager: 'pnpm@11.3.0',
+      }),
+    ).not.toThrow();
+  });
+
+  it('throws when packageManager names a different pnpm', () => {
+    expect(() =>
+      assertRootFields(parseToolchain(manifest), {
+        engines: { node: '>=22' },
+        packageManager: 'pnpm@10.0.0',
+      }),
+    ).toThrow(/pnpm@11\.3\.0/);
+  });
+
+  it('throws when engines.node disagrees', () => {
+    expect(() =>
+      assertRootFields(parseToolchain(manifest), {
+        engines: { node: '>=20' },
+        packageManager: 'pnpm@11.3.0',
+      }),
+    ).toThrow(/engines\.node/);
+  });
+});
