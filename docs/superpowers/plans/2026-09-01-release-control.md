@@ -1643,10 +1643,17 @@ Run:
 ```bash
 grep -rn "spikes/\|docs/verification" --include="*.md" --include="*.ts" --include="*.mjs" \
   --include="*.yaml" --include="*.json" --include="*.sh" . 2>/dev/null \
-  | grep -v node_modules | grep -v "^./docs/superpowers" | grep -v "/.superpowers/"
+  | grep -v node_modules | grep -v "docs/superpowers/" | grep -v "/.superpowers/"
 ```
 
-Expected: **no output.** Any hit outside `docs/superpowers/` is a reference this task missed. `docs/superpowers/` keeps its references deliberately — those plans and specs are a record of what was done, and rewriting history to match the present is how a record stops being one.
+Expected: **exactly two hits, both intentional.**
+
+1. `docs/site/releases/v0.1.0.md` — the record's own recovery command, `git log --diff-filter=D --format=%H -1 -- spikes/`. The record cites the deleted path on purpose; that is how a reader gets the probes back.
+2. `website/shared/test/allowlist.test.ts` — the replacement guard test, which names `docs/verification/` as the very string `classifySubtree` must now throw on.
+
+Anything else is a reference this task missed. Do not adjust the grep to hide a hit — repoint the reference.
+
+Note the exclusion is `docs/superpowers/` without a `^./` anchor: whether `grep -r .` prefixes paths with `./` varies, and an anchored pattern silently stops excluding when it does not. `docs/superpowers/` keeps its references deliberately — those plans and specs are a record of what was done, and rewriting history to match the present is how a record stops being one.
 
 - [ ] **Step 8: Full verification**
 
@@ -1748,4 +1755,4 @@ What a reviewer should be able to do at the end, and what should happen:
 | Mark two pages `current`, or `current` on the older one | `pnpm site:build` fails |
 | Install a different `compact` compiler | `./contracts/build.sh` fails before compiling anything |
 | Recreate `docs/verification/` | `pnpm site:build` fails with `UnknownSubtreeError` |
-| `grep -rn "spikes/\|docs/verification"` outside `docs/superpowers/` | no output |
+| `grep -rn "spikes/\|docs/verification"` outside `docs/superpowers/` | exactly two hits, both intentional: the record's recovery command and the allowlist guard test |
