@@ -16,8 +16,11 @@ describe('classifySubtree', () => {
     expect(classifySubtree('docs/superpowers/plans/anything.md')).toBe('excluded');
   });
 
-  it('excludes verification notes', () => {
-    expect(classifySubtree('docs/verification/2026-08-29-assumptions.md')).toBe('excluded');
+  // docs/verification/ was retired in favour of docs/site/releases/. It is in
+  // neither list now, so recreating it must stop the build rather than quietly
+  // skipping whatever someone put there.
+  it('throws on a recreated verification subtree', () => {
+    expect(() => classifySubtree('docs/verification/notes.md')).toThrow(UnknownSubtreeError);
   });
 
   // The point of the whole module: a subtree nobody has classified must stop

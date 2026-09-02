@@ -1,3 +1,0 @@
-# Spike workspace root — kept separate from the repo workspace created in Task 2.
-allowBuilds:
-  esbuild: true

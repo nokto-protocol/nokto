@@ -27,7 +27,7 @@ Phase 1a is built and tested at the simulator level. Assume these exist:
 | `contracts/parts/*.compact` | Include fragments: `issuers`, `passport`, `income`, `aggregate`, `vault`, `composition`, `entitlement`, `consent`, `disclosure`. |
 | `contracts/account/account.compact` | The composed contract — the thing that deploys. |
 | `contracts/test/e2e/` | The Phase 1b vertical slice. |
-| `docs/verification/` | Task 1's measured findings. Read before trusting anything about Compact. |
+| `docs/site/releases/` | The versioned record: what is true at each protocol version, and what it was verified against. Read before trusting anything about Compact. |
 
 ```bash
 pnpm install
@@ -44,7 +44,7 @@ publishes automatically; there is no CI.
 **Not yet done:** the devnet level of the vertical slice, and it is **blocked upstream** —
 the released client stack wants `compact-runtime` 0.16.0 while our contract is compiled
 against 0.19.0, and the older compiler that emits 0.16.0 has no in-circuit Schnorr. See
-[the analysis](docs/verification/2026-08-30-devnet-blocker.md) before spending time on it.
+[the current release record](docs/site/releases/v0.1.0.md) before spending time on it.
 Proof generation and transaction submission are therefore unproven; say which level a result
 came from whenever reporting one.
 
@@ -170,7 +170,7 @@ the two unenforced entries as though the circuits guarantee them.
 
 Recalled knowledge about Midnight and Compact is **unreliable** — package names, SDK
 signatures, and stdlib functions drift between versions. Verify by compiling **and running**,
-never by reading. `docs/verification/2026-08-29-assumptions.md` records what was measured and
+never by reading. `docs/site/releases/v0.1.0.md` records what was measured and
 what it cost.
 
 Things the compiler will not warn you about:

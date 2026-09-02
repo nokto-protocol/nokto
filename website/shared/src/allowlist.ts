@@ -2,13 +2,12 @@
  * What the docs site is permitted to publish.
  *
  * `docs/` holds more than documentation. It also holds internal design specs
- * and execution plans written for implementers, and measurement notes that are
- * honest but are not reference material. A build that globbed `docs/**` would
- * publish all of it as though a reader were meant to follow it.
+ * and execution plans written for implementers. A build that globbed `docs/**`
+ * would publish all of it as though a reader were meant to follow it.
  */
 export const ALLOWED_SUBTREES = ['docs/governance', 'docs/site'] as const;
 
-export const EXCLUDED_SUBTREES = ['docs/superpowers', 'docs/verification'] as const;
+export const EXCLUDED_SUBTREES = ['docs/superpowers'] as const;
 
 export class UnknownSubtreeError extends Error {
   constructor(rel: string) {

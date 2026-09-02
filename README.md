@@ -12,7 +12,7 @@
 >   can `npm install` today. Build from source if you want to run it.
 > - **Never run against a real network.** Proof generation and transaction
 >   submission are unproven — deployment is blocked on an upstream version split
->   ([details](docs/verification/2026-08-30-devnet-blocker.md)). Everything that
+>   ([details](docs/site/releases/v0.1.0.md)). Everything that
 >   passes today passes in a simulator.
 > - **Not audited.** No external review of the circuits or the cryptography. The
 >   invariants are tested, which is not the same as being verified by someone
@@ -164,7 +164,7 @@ pnpm install
 pnpm -r test
 ```
 
-Requires the [Compact toolchain](https://docs.midnight.network). `docs/verification/` records
+Requires the [Compact toolchain](https://docs.midnight.network). `docs/site/releases/` records
 which versions were measured against, and what was found.
 
 ## Status
@@ -176,7 +176,7 @@ exists to prevent.
 It has **not** been run against a devnet. Deployment is blocked upstream: the released client
 stack requires `compact-runtime` 0.16.0, this contract is compiled against 0.19.0, and the
 older compiler that emits 0.16.0 has no in-circuit Schnorr — which is the trust anchor of the
-design. The [full analysis](docs/verification/2026-08-30-devnet-blocker.md) records what was
+design. The [current release record](docs/site/releases/v0.1.0.md) records what was
 tried and the one command that says when to re-check.
 
 So: the protocol logic is exercised and the privacy properties are asserted, but proof

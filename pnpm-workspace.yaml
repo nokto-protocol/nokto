@@ -1,5 +1,3 @@
-# `spikes/` is deliberately excluded: it is a throwaway verification workspace
-# with its own root, and it depends on Midnight packages this workspace does not.
 packages:
   - 'packages/*'
   - 'contracts'

@@ -46,7 +46,7 @@ pnpm install
 pnpm -r test
 ```
 
-`docs/verification/` records which toolchain versions were measured against and what
+`docs/site/releases/` records which toolchain versions were measured against and what
 was found. Read it before trusting anything you recall about Compact — the
 ecosystem moves faster than any of our memories of it.
 

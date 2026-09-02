@@ -8,7 +8,7 @@ generation and real transaction submission against a running node.
 > older compiler that would emit 0.16.0 has no in-circuit Schnorr — which is the
 > trust anchor of the design. Full analysis, including the beta line that was
 > tried and why it is not ready:
-> [`../docs/verification/2026-08-30-devnet-blocker.md`](../docs/verification/2026-08-30-devnet-blocker.md).
+> [`../docs/site/releases/v0.1.0.md`](../docs/site/releases/v0.1.0.md).
 
 What runs green today is the wallet path — real transactions, really confirmed.
 

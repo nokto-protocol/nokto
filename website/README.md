@@ -79,8 +79,8 @@ before copying anything:
 
 - `ALLOWED_SUBTREES` — currently `docs/governance` and `docs/site` — are
   copied into `website/docs/content/` and published.
-- `EXCLUDED_SUBTREES` — currently `docs/superpowers` and
-  `docs/verification` — are skipped outright.
+- `EXCLUDED_SUBTREES` — currently `docs/superpowers` alone — is skipped
+  outright.
 - **Anything else fails the build.** A new top-level directory under
   `docs/` that is not in either list throws `UnknownSubtreeError` and stops
   `collect-content.mjs` before it copies anything. The build refuses to

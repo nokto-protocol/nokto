@@ -22,7 +22,7 @@ export type AssuranceTier = (typeof AssuranceTier)[keyof typeof AssuranceTier];
  * Protocol parameters. These are compile-time constants in the Compact
  * circuits; a conformance vector asserts the two agree. Values come from the
  * Task 1 measurements, not from taste — see
- * `docs/verification/2026-08-29-assumptions.md`.
+ * `docs/site/releases/v0.1.0.md`.
  */
 export const PROTOCOL = {
   MAX_DEPTH: 4,
