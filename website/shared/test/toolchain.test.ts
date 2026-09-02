@@ -144,6 +144,17 @@ describe('assertLanguagePragmas', () => {
     ).toThrow(/^site\/releases\/v0\.1\.0 frontmatter:.*"26"/s);
   });
 
+  // The other error out of this function — the ordinary pragma mismatch — is
+  // reached far more often than the malformed-version one, and must name the
+  // same source. A page whose frozen language version disagrees with a
+  // contract is a fact about that page, not about toolchain.json.
+  it('names the given context in the pragma-mismatch error as well', () => {
+    const sites = [{ file: 'contracts/lib/identity.compact', version: '0.23' }];
+    expect(() =>
+      assertLanguagePragmas(parseToolchain(manifest), sites, 'site/releases/v0.1.0 frontmatter'),
+    ).toThrow(/identity\.compact.*site\/releases\/v0\.1\.0 frontmatter says the language is 0\.26\.0/s);
+  });
+
 });
 
 describe('assertRootFields', () => {

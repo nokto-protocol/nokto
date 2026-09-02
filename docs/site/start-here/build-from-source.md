@@ -15,8 +15,8 @@ pnpm -r test
 `--zk` to generate them.
 
 This requires the [Compact toolchain](https://docs.midnight.network).
-[the current release record](../releases/v0.1.0.md) records which toolchain versions this
-codebase was measured against, and what was found — recalled knowledge about
+The [current release record](../releases/v0.1.0.md) records which toolchain versions
+this codebase was measured against, and what was found — recalled knowledge about
 Compact and the Midnight SDKs drifts between versions, so that record,
 not memory, is the source of truth for what actually compiles and runs here.
 

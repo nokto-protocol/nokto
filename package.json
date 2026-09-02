@@ -15,7 +15,8 @@
     "typecheck": "pnpm -r --filter './packages/*' typecheck",
     "check:site-copy": "node scripts/check-site-copy.mjs",
     "check:toolchain": "pnpm --filter @nokto-protocol/site-shared build && node scripts/check-toolchain.mjs",
-    "site:build": "pnpm check:toolchain && pnpm --filter @nokto-protocol/site-shared build && pnpm --filter @nokto-protocol/hub build && pnpm --filter @nokto-protocol/docs-site build && pnpm check:site-copy"
+    "check": "pnpm check:toolchain && pnpm test && pnpm --filter @nokto-protocol/site-shared test && vitest run scripts/check-site-copy.test.mjs",
+    "site:build": "pnpm check:toolchain && pnpm --filter @nokto-protocol/hub build && pnpm --filter @nokto-protocol/docs-site build && pnpm check:site-copy"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

@@ -44,7 +44,14 @@ Requires the [Compact toolchain](https://docs.midnight.network) and pnpm.
 pnpm install
 ./contracts/build.sh          # add --zk for proving keys; it is slow
 pnpm -r test
+pnpm check                    # toolchain pins, package tests, site and script checks
 ```
+
+There is no CI, so every check runs by hand. `pnpm check` is the one entry point
+for them: it asserts `toolchain.json` against what the workspace actually pins,
+then runs the package suites, the site validation logic, and the honesty-rule
+test. The contract suite is separate — it needs the Compact toolchain and a
+`./contracts/build.sh` before it can run at all.
 
 `docs/site/releases/` records which toolchain versions were measured against and what
 was found. Read it before trusting anything you recall about Compact — the

@@ -196,10 +196,10 @@ export function assertMidnightDepsPinned(
 }
 
 /**
- * `context` names the source of `tc` in the malformed-version error below,
- * the same way `parseToolchain`'s own `context` parameter does — it defaults
- * to the manifest, but a release page's frozen matrix reaches this through
- * the same function and must not be blamed on toolchain.json.
+ * `context` names the source of `tc` in both errors below, the same way
+ * `parseToolchain`'s own `context` parameter does — it defaults to the
+ * manifest, but a release page's frozen matrix reaches this through the same
+ * function and must not be blamed on toolchain.json.
  */
 export function assertLanguagePragmas(tc: Toolchain, sites: PragmaSite[], context = 'toolchain.json'): void {
   const expected = majorMinor(tc.compact.language, context);
@@ -207,7 +207,7 @@ export function assertLanguagePragmas(tc: Toolchain, sites: PragmaSite[], contex
     if (site.version !== expected) {
       throw new Error(
         `${site.file} declares pragma language_version >= ${site.version}, but ` +
-          `toolchain.json says the language is ${tc.compact.language} (${expected}).`,
+          `${context} says the language is ${tc.compact.language} (${expected}).`,
       );
     }
   }
