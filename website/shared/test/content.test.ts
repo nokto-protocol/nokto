@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { extractIntro, extractSection, findRepoRoot, readRepoFile } from '../src/content.js';
 
 describe('findRepoRoot', () => {
   it('finds the directory holding pnpm-workspace.yaml', () => {
     const root = findRepoRoot();
-    expect(root.endsWith('/nokto')).toBe(true);
+    expect(existsSync(join(root, 'pnpm-workspace.yaml'))).toBe(true);
   });
 });
 
