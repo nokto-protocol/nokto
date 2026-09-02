@@ -1,5 +1,6 @@
 {
   "name": "nokto",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Nokto protocol — open packages for composable, privacy-preserving receiving accounts on Midnight.",

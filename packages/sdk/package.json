@@ -1,6 +1,6 @@
 {
   "name": "@nokto-protocol/sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Prepare, prove, and submit Nokto operations, and verify disclosures. Proof generation stays on the caller's machine.",
   "license": "Apache-2.0",

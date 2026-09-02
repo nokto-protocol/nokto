@@ -1,6 +1,6 @@
 {
   "name": "@nokto-protocol/contracts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Compact contract modules for the Nokto protocol. Not published \u2014 the deployed artefact is the compiled contract.",
   "type": "module",

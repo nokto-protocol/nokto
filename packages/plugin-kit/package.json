@@ -1,6 +1,6 @@
 {
   "name": "@nokto-protocol/plugin-kit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Build a Nokto verifier or issuer adapter without Nokto's involvement.",
   "license": "Apache-2.0",
