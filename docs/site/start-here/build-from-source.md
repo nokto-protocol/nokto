@@ -46,6 +46,6 @@ Both matter, and only one of them is done today.
 Contributions are welcome — the repository's `CONTRIBUTING.md` has the setup
 and what a good pull request looks like. Changes to the consensus surface —
 the signed message layout, the predicate registry, tier and binding-scheme
-semantics, the invariants, the ledger layout, the conformance vectors — go
-through a written proposal first, described in
-[Governance](../../governance/SCOPE.md).
+semantics, the invariants, the ledger layout, the conformance vectors —
+start with an issue before any code is written, described in
+[CONTRIBUTING.md](../../../CONTRIBUTING.md).
