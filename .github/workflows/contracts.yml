@@ -1,0 +1,59 @@
+name: contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.3.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Keyed on toolchain.json, so a pin bump misses the cache and reinstalls
+      # rather than silently compiling with the previous compiler.
+      - name: Cache the Compact toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.compact
+            ~/.local/bin
+          key: compact-${{ runner.os }}-${{ hashFiles('toolchain.json') }}
+
+      # The documented installer needs xz-utils (its own tarball) and unzip
+      # (the compiler's zip). Both are present on ubuntu-latest and neither is
+      # documented as a prerequisite — on a minimal image their absence fails
+      # with "tar (child): xz: Cannot exec" and "Failed to spawn artifact
+      # extraction command" respectively, neither of which names the missing
+      # package. If this job ever moves to a container, install them first.
+      - name: Install the Compact toolchain
+        run: |
+          if ! command -v compact >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -LsSf \
+              https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # The version is pinned rather than latest: build.sh asserts the compiler
+      # against toolchain.json and fails if they disagree, so tracking latest
+      # here would turn every upstream release into a red build on an unrelated
+      # pull request.
+      - name: Pin the compiler
+        run: compact update "$(node -p "require('./toolchain.json').compact.compiler")"
+
+      # No --zk: proving-key generation is minutes per circuit and the suite is
+      # behavioural. This is why results from it are simulator-level, which is
+      # what CONTRIBUTING.md asks contributors to say about their own.
+      - run: ./contracts/build.sh
+
+      - run: pnpm --filter contracts test
