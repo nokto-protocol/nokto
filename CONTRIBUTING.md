@@ -47,11 +47,16 @@ pnpm -r test
 pnpm check                    # toolchain pins, package tests, site and script checks
 ```
 
-There is no CI, so every check runs by hand. `pnpm check` is the one entry point
-for them: it asserts `toolchain.json` against what the workspace actually pins,
-then runs the package suites, the site validation logic, and the honesty-rule
-test. The contract suite is separate — it needs the Compact toolchain and a
-`./contracts/build.sh` before it can run at all.
+`pnpm check` and `pnpm site:build` run in CI on every pull request, and you can
+run both yourself with the commands above. `pnpm check` asserts `toolchain.json`
+against what the workspace actually pins, then runs the package suites, the site
+validation logic, and the honesty-rule test. `pnpm site:build` builds both sites
+and scans the result — it is what catches a page missing from `nav.json`, an
+unclassified docs subtree, and any claim the alpha warning does not permit.
+
+The contract suite is separate and still runs by hand: it needs the Compact
+toolchain and a `./contracts/build.sh` before it can run at all. Run it before
+opening a pull request that touches `contracts/`.
 
 `docs/site/releases/` records which toolchain versions were measured against and what
 was found. Read it before trusting anything you recall about Compact — the

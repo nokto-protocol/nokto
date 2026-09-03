@@ -1,0 +1,47 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.3.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Asserts toolchain.json against what the workspace actually pins, then
+      # runs the package suites, the shared site logic, and the honesty-rule
+      # check. Reads files only — no Compact toolchain needed, which is why
+      # this runs on a stock runner while the contract suite does not.
+      - run: pnpm check
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.3.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Builds both sites and scans the output. Catches a page missing from
+      # nav.json, an unclassified docs subtree, a release record that
+      # disagrees with the repository, and any claim the alpha warning does
+      # not permit — none of which the unit tests can see, because all four
+      # are properties of the assembled site.
+      - run: pnpm site:build
