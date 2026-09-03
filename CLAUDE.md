@@ -115,8 +115,8 @@ Corporate capital structure is not a subsystem; it is a weight on an edge.
 Eight of these are enforced in-circuit, by an `assert` or by construction. **Two are not,
 in different ways, and both entries say so.** Number 3 is a bound the code could check and
 does not. Number 10 is a discipline about how predicates are added over time — a promise
-the proposal process keeps, not something a circuit can assert about a version that does
-not exist yet.
+to verifiers that the maintainers keep, not something a circuit can assert about a
+version that does not exist yet.
 
 They are not style preferences, and each has a specific attack behind it. Do not describe
 the two unenforced entries as though the circuits guarantee them.
