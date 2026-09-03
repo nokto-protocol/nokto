@@ -4,7 +4,7 @@ import { classifySubtree, MalformedSubtreePathError, UnknownSubtreeError } from 
 describe('classifySubtree', () => {
   it('allows governance content', () => {
     expect(classifySubtree('docs/governance/SCOPE.md')).toBe('allowed');
-    expect(classifySubtree('docs/governance/nip/0000-process.md')).toBe('allowed');
+    expect(classifySubtree('docs/governance/anything-else.md')).toBe('allowed');
   });
 
   it('allows site content', () => {

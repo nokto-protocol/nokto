@@ -25,9 +25,9 @@ you can actually check.
 plugins, examples, performance, SDK ergonomics that do not change the wire — are
 pull requests. Maintainers review and merge them. Most contributions are these.
 
-**Changes to the consensus surface** require a written proposal first. That surface
-and that process are defined in
-[docs/governance/nip/0000-process.md](docs/governance/nip/0000-process.md).
+**Changes to the consensus surface** — the six things an integrator pins against —
+start with an issue rather than a pull request, so the design is agreed before
+anyone writes code. [CONTRIBUTING.md](CONTRIBUTING.md) lists them.
 
 **Rejections are written down.** A maintainer who declines a pull request or a
 proposal states the reason in the thread. A decision without a reason is not a

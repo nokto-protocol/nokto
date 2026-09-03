@@ -189,8 +189,8 @@ Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and 
 pull request looks like — most contributions are ordinary pull requests.
 
 Changes to the consensus surface — the signed message layout, the predicate registry, tier
-and binding-scheme semantics, the invariants, the ledger layout, the conformance vectors — go
-through a written proposal first: [NIP-0000](docs/governance/nip/0000-process.md).
+and binding-scheme semantics, the invariants, the ledger layout, the conformance vectors —
+start with an issue rather than a pull request, so the design is agreed first.
 
 [GOVERNANCE.md](GOVERNANCE.md) says who maintains this and how decisions are made.
 [SCOPE.md](docs/governance/SCOPE.md) says what is part of the protocol and what is built

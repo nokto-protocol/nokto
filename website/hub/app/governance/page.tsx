@@ -114,8 +114,10 @@ export default function Governance() {
   const relationship = extractIntro(governanceMd);
   const practice = extractSection(governanceMd, "What that means in practice");
 
-  const nipMd = readRepoFile("docs/governance/nip/0000-process.md");
-  const consensusSurface = untilList(extractSection(nipMd, "When a NIP is required"));
+  const contributingMd = readRepoFile("CONTRIBUTING.md");
+  const consensusSurface = untilList(
+    extractSection(contributingMd, "Six things that are expensive to change"),
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">

@@ -104,13 +104,9 @@ collected content tree in both directions before `next build` ever runs:
 - a collected page missing from nav fails the build too — the worse
   direction, because the page exists and nothing links to it.
 
-Two exemptions from the second check, both on the same reasoning: reachable
-by another route, therefore not an orphan.
+One exemption from the second check, on the reasoning that it is reachable by
+another route and therefore not an orphan:
 
-- Pages under `governance/nip/` — the collector copies every NIP document,
-  but `nav.json` lists only `SCOPE` and `nips` under Governance; proposals
-  are reached through the generated NIP index, not one sidebar entry per
-  proposal.
 - `site/index`, the docs site's own landing page — it is reached as the
   site's entry point, not through a sidebar section, so it is not a peer of
   `build-from-source` and `nav.json` correctly never lists it under a

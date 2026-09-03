@@ -52,8 +52,8 @@ than by anything on-chain.
     needs add predicates; they never redefine existing ones, because a
     verifier that pinned one must keep working forever. Nothing on-chain
     enforces this: there is no runtime verifier-key registry to check
-    against. It holds because the proposal process holds it, which is why
-    NIP-0000 states it as a rule a proposal may not break.
+    against. It holds because the maintainers hold it, and it is stated in
+    CONTRIBUTING.md as a promise to verifiers rather than a coding standard.
 
 Invariants 1–3 govern [Composition](../concepts/composition.md); 4 and 6
 govern how entitlement and attribution differ on a composition edge; 5 and

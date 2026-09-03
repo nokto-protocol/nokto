@@ -8,7 +8,7 @@ const linkClasses =
 
 /**
  * Previous/next at the foot of a page, in docs/site/nav.json's document
- * order. A page outside that order — a NIP document under governance/nip/,
+ * order. A page outside that order — the docs landing page,
  * which loadNav's exemption deliberately keeps unranked — gets no pager:
  * pagerFor returns neither side, and this renders nothing rather than a
  * broken link.

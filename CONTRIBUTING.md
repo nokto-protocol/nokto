@@ -15,14 +15,14 @@ caution — if you are planning work that depends on the signed message layout o
 predicate registry staying still, talk to us in an issue first, because they will
 not.
 
-## Two tracks
+## Six things that are expensive to change
 
-**Most contributions are not NIPs.** Bug fixes, documentation, tests, issuer
-adapters, verifier plugins, examples, performance work, and SDK ergonomics that do
-not change the wire are ordinary pull requests. Open one.
+Almost everything is an ordinary pull request. Bug fixes, documentation, tests,
+issuer adapters, verifier plugins, examples, performance work, and SDK ergonomics
+that do not change the wire — open one and we will review it.
 
-A written proposal is required only for the **consensus surface** — the six things
-an integrator pins against:
+Six things are different, because an integrator pins against them and a change
+breaks code we cannot see:
 
 1. The signed income-claim message layout
 2. The predicate registry — adding a predicate, or changing an existing one's arguments
@@ -31,10 +31,19 @@ an integrator pins against:
 5. Contract ledger state layout
 6. `@nokto-protocol/schema` conformance vectors
 
-If your change touches one of those, start at
-[docs/governance/nip/0000-process.md](docs/governance/nip/0000-process.md). If you
-are not sure whether it does, open an issue and ask — guessing wrong costs you a
-rewrite, and asking costs a day.
+**Open an issue before writing code that touches one of these.** Not a form to
+fill in — a conversation, so that the design is agreed before you have spent a
+weekend on it. If you cannot tell whether your change touches one, ask: guessing
+wrong costs you a rewrite, and asking costs a day.
+
+One rule inside that set is worth stating on its own, because it is a promise to
+verifiers rather than a coding standard: **a predicate may be added, never
+redefined.** A verifier that pinned a predicate must keep working forever. New
+market needs add predicates; they do not change existing ones.
+
+**If we decline something, we say why**, in the thread, whether it is a pull
+request or a proposal in an issue. A decision without a reason is not one anyone
+can build on, and it is the fastest way to lose a contributor who was right.
 
 ## Setting up
 

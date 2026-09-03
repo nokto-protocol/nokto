@@ -141,7 +141,7 @@ function resolveRepoTarget(pathPart: string, fromRepoRelPath: string) {
  * misread something.
  *
  * Two cases, both resolved against the file's real repository location:
- * - the target is itself a collected page (e.g. a sibling NIP) → rewritten
+ * - the target is itself a collected page (e.g. a sibling doc) → rewritten
  *   to that page's site route.
  * - anything else (repository-root files like CONTRIBUTING.md, GOVERNANCE.md,
  *   LICENSE — none of which are collected) → rewritten to its canonical

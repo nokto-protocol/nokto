@@ -51,7 +51,7 @@ export interface PagerEntry {
 /**
  * The previous/next entries for `pageKey` in nav document order. Either side
  * is undefined at the ends of the list, and both are undefined for a page
- * outside nav order entirely — NIP documents under governance/nip/, which
+ * outside nav order entirely — the docs landing page, which
  * loadNav's exemption keeps out of NAV_ORDER on purpose.
  */
 export function pagerFor(pageKey: string): { previous?: PagerEntry; next?: PagerEntry } {

@@ -70,8 +70,8 @@ executed contracts, DPAs, or term sheets · KYC records · real payment data · 
 customer data of any kind. Test data is **generated**, never sanitised from something real.
 
 Who maintains this and how decisions are made: [GOVERNANCE.md](GOVERNANCE.md). How to
-contribute: [CONTRIBUTING.md](CONTRIBUTING.md). Changes to the consensus surface:
-[NIP-0000](docs/governance/nip/0000-process.md). Vulnerabilities:
+contribute: [CONTRIBUTING.md](CONTRIBUTING.md), which also lists the six
+consensus-surface changes that start with an issue. Vulnerabilities:
 [SECURITY.md](SECURITY.md), never an issue.
 
 ## Vocabulary
@@ -163,8 +163,8 @@ the two unenforced entries as though the circuits guarantee them.
     circuit with its own verifier key. New market needs add predicates; they never redefine
     existing ones, because a verifier that pinned one must keep working forever. Nothing
     on-chain enforces this: there is no runtime verifier-key registry to check against. It
-    holds because the proposal process holds it, which is why NIP-0000 states it as a rule
-    a proposal may not break.
+    holds because we hold it, which is why CONTRIBUTING.md states it as a promise to
+    verifiers rather than a coding standard.
 
 ## Working With Midnight
 

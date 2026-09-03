@@ -7,7 +7,6 @@ import {
   assertToolchainMatches,
   assertToolchainRendered,
   classifySubtree,
-  collectNips,
   findRepoRoot,
   flatten,
   loadNav,
@@ -32,41 +31,6 @@ for (const entry of readdirSync(join(root, 'docs'), { withFileTypes: true })) {
   console.log(`collected ${rel}`);
 }
 
-/**
- * The generated NIP index: a table of every proposal, linking to its
- * document. Withdrawn and rejected proposals are listed like any other —
- * the argument that did not win is the most useful thing in a governance
- * archive, and filtering it out would make this page a highlight reel
- * rather than a record. An unrecognised status throws inside collectNips
- * itself, so a typo in a proposal's table fails this build rather than
- * silently rendering a status the lifecycle does not have.
- *
- * Written to content/governance/nips.md — build output inside the
- * gitignored content directory, never authored or committed directly.
- */
-const nips = collectNips(join(root, 'docs/governance/nip'));
-
-const nipIndexLines = [
-  '# NIP index',
-  '',
-  'Every Nokto Improvement Proposal and its current status. See ' +
-    '[NIP-0000](nip/0000-process.md) for what the process is and when it applies.',
-  '',
-  'Rejected and withdrawn proposals are listed, not filtered: the argument ' +
-    'that did not win is what stops the same proposal arriving every six months.',
-  '',
-  '| Number | Title | Status |',
-  '|---|---|---|',
-  ...nips.map((nip) => {
-    const numberLabel = String(nip.number).padStart(4, '0');
-    return `| ${numberLabel} | [${nip.title}](nip/${nip.path}) | ${nip.status} |`;
-  }),
-  '',
-].join('\n');
-
-mkdirSync(join(dest, 'governance'), { recursive: true });
-writeFileSync(join(dest, 'governance/nips.md'), nipIndexLines);
-console.log(`wrote NIP index with ${nips.length} entries`);
 
 /**
  * Walks the collected tree for markdown files and returns one page key per
@@ -100,8 +64,7 @@ const navJson = JSON.parse(readFileSync(join(root, 'docs/site/nav.json'), 'utf8'
 
 // Validates nav.json against the collected tree in both directions, and lets
 // the error propagate — the build stops rather than shipping a sidebar entry
-// that 404s or a page nothing links to. See loadNav's own doc comment for the
-// governance/nip/ exemption on the "orphan" half of this check.
+// that 404s or a page nothing links to.
 const sections = loadNav(navJson, existingPages);
 const order = flatten(sections);
 

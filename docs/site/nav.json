@@ -11,6 +11,6 @@
     { "title": "Releases", "path": "site/releases",
       "pages": ["index", "v0.1.0"] },
     { "title": "Governance", "path": "governance",
-      "pages": ["SCOPE", "nips"] }
+      "pages": ["SCOPE"] }
   ]
 }

@@ -49,26 +49,17 @@ describe('loadNav', () => {
     expect(() => loadNav(navWithDuplicate, existing)).toThrow(/site\/start-here\/index/);
   });
 
-  // Override on the brief: the collector copies every NIP document, but
-  // nav.json lists only SCOPE and nips under Governance — NIP proposals are
-  // reachable through the generated index instead. Without this exemption,
-  // opening any proposal would fail the build.
-  it('does not throw when a collected page under governance/nip/ is missing from nav', () => {
-    expect(() =>
-      loadNav(nav, [...existing, 'governance/nip/0001-example']),
-    ).not.toThrow();
-  });
-
-  it('still throws for an orphan outside governance/nip/ even when governance/nip/ pages are present', () => {
-    expect(() =>
-      loadNav(nav, [...existing, 'governance/nip/0001-example', 'site/concepts/orphan']),
-    ).toThrow(/orphan/);
+  // There is no longer a subtree exemption. Governance pages are listed in
+  // nav.json like everything else, so a collected one that nobody listed is
+  // an orphan — which is the whole point of the check.
+  it('throws when a collected governance page is missing from nav', () => {
+    expect(() => loadNav(nav, [...existing, 'governance/unlisted'])).toThrow(/unlisted/);
   });
 
   // Round-1 fix: the docs landing page is reached as the site's entry point,
   // not through a sidebar entry, so it is not a peer of build-from-source
   // and nav.json correctly never lists it. Reachable by another route,
-  // therefore not an orphan — same reasoning as governance/nip/, for one
+  // therefore not an orphan, and nav.json correctly never lists it — for one
   // exact page rather than a subtree.
   it('does not throw when the collected landing page (site/index) is missing from nav', () => {
     expect(() => loadNav(nav, [...existing, 'site/index'])).not.toThrow();
