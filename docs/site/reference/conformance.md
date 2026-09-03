@@ -1,0 +1,57 @@
+# Conformance
+
+## How to read a requirement
+
+Requirement pages in this section use the keywords from RFC 2119. MUST
+and MUST NOT are obligations: an implementation that does not satisfy
+one is not an implementation of this protocol, whatever else it does
+correctly. SHOULD and SHOULD NOT are strong recommendations — deviating
+is a decision that needs a stated reason, not a default. MAY marks a
+choice the specification is genuinely indifferent to.
+
+Every requirement carries an identifier prefixed by the page that defines
+it — `MODEL-n`, `OP-n`, `INV-n`, `PRED-n`, `MSG-n` — and identifiers are
+stable and append-only. A requirement, once numbered, keeps that number
+for as long as the specification exists, because someone else's grant,
+verifier, or audit note may already cite it; renumbering to keep a page
+tidy would silently invalidate every citation written against the old
+number. A requirement that is later withdrawn is marked withdrawn in
+place, not deleted and not reassigned to something else.
+
+## What conformance means
+
+An implementation conforms to this specification when it satisfies every
+MUST in it. That is the entire test — SHOULD and MAY do not enter into
+whether an implementation conforms, only into whether it is well-advised.
+
+Today, conformance is demonstrated by argument: by reading a requirement
+against the source that is supposed to satisfy it, and by the test suites
+that exercise that source. There is no conformance suite that runs
+against an implementation independently of reading its code — nothing
+that takes an arbitrary binary and reports pass or fail against this
+specification. Describing one as forthcoming would be a claim about a
+plan, not about the protocol, so this page does not make it.
+
+## The annex
+
+This implementation is the only one that exists, and it does not fully
+meet the specification these reference pages describe. Where it falls
+short, that gap belongs here rather than left for a reader to discover
+by comparing pages against source.
+
+| Requirement | Status |
+|---|---|
+| `INV-3` bounded fan-in | Not met. `MAX_FANIN = 16` exists for a batched fold circuit that is not built. `foldAggregate` folds one source per call and nothing counts calls per principal, so fan-in is unbounded in-circuit; depth is the only structural limit enforced. |
+| `INV-10` predicates append-only | Met by process, not by any runtime check. There is no verifier-key registry on-chain to check a change against. |
+| Binding scheme 2 | Reserved, unimplemented. Only self-asserted binding exists, which proves key control and nothing more — not that the holder is a person, a company, or the operator of a given agent. |
+| Predicate registry | One entry: `income_at_least`. |
+| Enforceable entitlement | Met, via contract custody and pull-only withdrawal. |
+
+Keeping this table current is a review obligation on any change that
+touches one of six consensus-surface items: the two invariants, the two
+binding schemes, the predicate registry, and enforceable entitlement.
+These are what is most likely to move out from under this table without
+anyone updating it. A
+conformance claim that has quietly stopped being true is worse than no
+claim at all: a reader who trusts a stale "met" has no way to know they
+should have checked further.
