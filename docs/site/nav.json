@@ -7,7 +7,7 @@
     { "title": "Guides", "path": "site/guides",
       "pages": ["write-a-verifier", "write-an-issuer-adapter"] },
     { "title": "Reference", "path": "site/reference",
-      "pages": ["operations", "predicates", "signed-message", "invariants", "capabilities", "conformance"] },
+      "pages": ["model", "operations", "predicates", "signed-message", "invariants", "capabilities", "conformance"] },
     { "title": "Releases", "path": "site/releases",
       "pages": ["index", "v0.1.0"] },
     { "title": "Governance", "path": "governance",
