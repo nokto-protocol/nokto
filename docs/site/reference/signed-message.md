@@ -49,6 +49,13 @@ chain and Compact has no mutable locals to accumulate one in a loop), but
 the expanded source is committed to the repository so the layout stays
 reviewable without running the generator.
 
+## How to read the requirements on this page
+
+`MSG-1` through `MSG-4` use MUST as [Conformance](conformance.md) defines
+it: an implementation that does not satisfy one is not an implementation
+of this protocol. That page also records where this implementation falls
+short of its own specification.
+
 ## Signature verification
 
 `recordIncome` verifies a Schnorr signature over this exact message against
