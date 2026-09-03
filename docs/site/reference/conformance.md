@@ -46,12 +46,14 @@ by comparing pages against source.
 | Binding scheme 2 | Reserved, unimplemented. Only self-asserted binding exists, which proves key control and nothing more — not that the holder is a person, a company, or the operator of a given agent. |
 | Predicate registry | One entry: `income_at_least`. |
 | Enforceable entitlement | Met, via contract custody and pull-only withdrawal. |
+| `MODEL-9`, `MODEL-10` income commitment fields | Not met in full. `incomeCommitment` in `contracts/parts/income.compact` hashes only `recipientId`, `amount`, `occurredAt`, `tier`, and `claimNonce`. `currency` and `issuerKeyId` are carried in the signed message and checked by `recordIncome` at claim time, but neither is bound into the log entry's own commitment: an aggregate cannot distinguish currencies, and the attesting issuer is not recoverable from a log entry. |
 
 Keeping this table current is a review obligation on any change that
-touches the consensus surface — the six items `CONTRIBUTING.md` defines
-as requiring a written proposal. This page does not restate that list:
-a second copy here would drift from it exactly the way an implementation
-drifts from a specification, and duplicating it buys nothing a pointer
-doesn't. A conformance claim that has quietly stopped being true is worse
+touches the consensus surface — the six items
+[CONTRIBUTING.md](../../../CONTRIBUTING.md) asks for an issue about
+before any code is written, not something to send as a pull request and
+discuss afterward. This page does not restate that list: a second copy
+here would drift from it exactly the way an implementation drifts from
+a specification, and duplicating it buys nothing a pointer doesn't. A conformance claim that has quietly stopped being true is worse
 than no claim at all: a reader who trusts a stale "met" has no way to
 know they should have checked further.

@@ -60,7 +60,8 @@ entering.
 `createComposition` is invoked by the source account, and only the source:
 the principal cannot create the edge, because it is the source's income
 being attributed away, and consent has to come from the party giving
-something up.
+something up. See [Composition](../concepts/composition.md) for why
+aggregation is hierarchical rather than a walk of the graph.
 
 - **OP-5** Compose MUST assert `depth(source) < depth(principal)`.
 - **OP-6** Compose MUST assert that the total entitlement weight leaving a source does not exceed 100%.
@@ -131,7 +132,9 @@ protocol edits a commitment in place.
 
 `grantDisclosure` and `revokeGrant` are invoked by the holder over their
 own account: the principal a grant covers is always the caller's derived
-identity, never a parameter another party could supply.
+identity, never a parameter another party could supply. See
+[Disclosure and consent](../concepts/disclosure-and-consent.md) for the
+consent model Grant and Disclose together implement.
 
 - **OP-13** A grant MUST be issuable only by the holder, over the holder's own derived identity. No partner, platform, or administrator can issue a grant covering another holder.
 - **OP-14** A grant's id MUST be derived from everything it authorises, so that a grant cannot be widened after issue.

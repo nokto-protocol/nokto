@@ -26,7 +26,8 @@ never `ownPublicKey()` — that value is prover-claimed and unbound to the
 signer, so any caller could supply whatever a check expects if authorization
 depended on it. This is why a claim like "record this income against my
 account" or "create this composition" can only ever be made about the
-account whose secret the caller actually holds.
+account whose secret the caller actually holds — the discipline
+[`INV-8`](../reference/invariants.md) states as a requirement.
 
 ## Subject binding is interim, by design
 

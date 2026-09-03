@@ -8,7 +8,7 @@ someone discovers halfway through an implementation. Each entry states what the
 pattern wants, what exists, what this implementation does in the meantime, and how
 we would know the answer had changed.
 
-Read it alongside the invariants: an invariant is a promise the protocol keeps, and
+Read it alongside [the invariants](invariants.md): an invariant is a promise the protocol keeps, and
 an entry here is a constraint the network imposes on how it can be kept.
 
 ## How to read an entry

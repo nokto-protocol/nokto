@@ -6,7 +6,7 @@
       "pages": ["accounts", "composition", "assurance-tiers", "disclosure-and-consent"] },
     { "title": "Guides", "path": "site/guides",
       "pages": ["write-a-verifier", "write-an-issuer-adapter"] },
-    { "title": "Reference", "path": "site/reference",
+    { "title": "Specification", "path": "site/reference",
       "pages": ["model", "operations", "predicates", "signed-message", "invariants", "capabilities", "conformance"] },
     { "title": "Releases", "path": "site/releases",
       "pages": ["index", "v0.1.0"] },
