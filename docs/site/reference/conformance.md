@@ -48,10 +48,10 @@ by comparing pages against source.
 | Enforceable entitlement | Met, via contract custody and pull-only withdrawal. |
 
 Keeping this table current is a review obligation on any change that
-touches one of six consensus-surface items: the two invariants, the two
-binding schemes, the predicate registry, and enforceable entitlement.
-These are what is most likely to move out from under this table without
-anyone updating it. A
-conformance claim that has quietly stopped being true is worse than no
-claim at all: a reader who trusts a stale "met" has no way to know they
-should have checked further.
+touches the consensus surface — the six items `CONTRIBUTING.md` defines
+as requiring a written proposal. This page does not restate that list:
+a second copy here would drift from it exactly the way an implementation
+drifts from a specification, and duplicating it buys nothing a pointer
+doesn't. A conformance claim that has quietly stopped being true is worse
+than no claim at all: a reader who trusts a stale "met" has no way to
+know they should have checked further.
