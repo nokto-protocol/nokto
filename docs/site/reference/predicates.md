@@ -1,13 +1,51 @@
 # Predicates
 
-A predicate is a statement a Disclose proof can assert. Each predicate is
-its own circuit with its own verifier key, and the registry of predicates
-is **append-only by process, not by circuit**: a new market need adds a
-predicate, and an existing one is never redefined, because a verifier
-that pinned one must keep working forever. Nothing on-chain enforces
-this — there is no runtime verifier-key registry to check a proposal
-against. It holds because the proposal process holds it. See invariant 10
-in [Invariants](invariants.md).
+A predicate is a statement a Disclose proof can assert. `income_at_least`
+is the only one that exists, and it is also the only evidence a new
+implementer has for what a *second* predicate is required to look like —
+the rules below are what today is only implied by that single entry, made
+explicit so a first outside contributor does not have to reverse-engineer
+them from one example.
+
+## Rules a new predicate must satisfy
+
+- **PRED-1** Each predicate MUST be its own proof statement with its own
+  verifier key.
+- **PRED-2** Every predicate argument that changes the meaning of the
+  answer MUST be bound into the grant, so that permission to prove one
+  threshold cannot silently cover another.
+- **PRED-3** A predicate MUST NOT write to public state. An earlier design
+  recorded a hash of the disclosed arguments on-chain; because thresholds
+  are low-entropy and a verifier already knows which principals it deals
+  with, that hash was itself a linkable public trail.
+- **PRED-4** A registered predicate MUST NOT be redefined. New market
+  needs add predicates.
+- **PRED-5** A predicate MUST be registered with an id and a version.
+- **PRED-6** The verifier's challenge MUST NOT form part of the grant, so
+  that freshness does not require a new grant per request.
+
+`PRED-4` is this registry's expression of `INV-10`: the invariant states
+the append-only discipline, and its enforcement status — nothing on-chain
+checks a proposal against it, it holds because the proposal process holds
+it — is recorded once, in [Conformance](conformance.md)'s annex, rather
+than repeated here.
+
+`PRED-6` is easy to misread as an omission rather than a boundary. A grant
+authorizes a *question* — this verifier, this predicate, these arguments —
+and nothing about who asks it or when. Folding the challenge into the
+grant would make the grant answer both "may this be asked" and "is this
+instance of asking fresh", and a holder would have to re-grant on every
+request just to keep the second property true. Keeping the challenge out
+lets `OP-17` and `OP-18` run as two independent checks: the grant is
+verified first, over arguments that do not change per request, and the
+challenge is bound after, fresh on every one, without the holder in the
+loop for either.
+
+`PRED-3` restates the same rule as `OP-19` from the other direction — not
+"this circuit happens not to write anything" but "no predicate may", which
+is why the reason travels with the rule rather than living only in one
+circuit's comments: a design that re-adds a write for the next predicate,
+for what looks like an unrelated reason, would reopen exactly this trail.
 
 The registry currently holds one entry:
 
