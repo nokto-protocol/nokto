@@ -4,6 +4,7 @@ import matter from 'gray-matter';
 import {
   assertCurrentIsNewest,
   assertIndexListsAll,
+  assertRequirementsResolve,
   assertToolchainMatches,
   assertToolchainRendered,
   classifySubtree,
@@ -67,6 +68,19 @@ const navJson = JSON.parse(readFileSync(join(root, 'docs/site/nav.json'), 'utf8'
 // that 404s or a page nothing links to.
 const sections = loadNav(navJson, existingPages);
 const order = flatten(sections);
+
+// Requirement identifiers are load-bearing the moment anything cites them.
+// Checked across every collected reference page, keyed by path relative to
+// the content root, and let the error propagate — the same rule loadNav
+// applies to the sidebar: a duplicate definition or a dangling citation
+// stops the build rather than shipping a reference that does not resolve.
+const REFERENCE = 'site/reference/';
+const referenceMarkdown = new Map(
+  collectedFiles
+    .filter(({ pageKey }) => pageKey.startsWith(REFERENCE))
+    .map(({ pageKey, filePath }) => [pageKey, matter(readFileSync(filePath, 'utf8')).content]),
+);
+assertRequirementsResolve(referenceMarkdown);
 
 /**
  * Release records are validated here, where the collected tree and the
