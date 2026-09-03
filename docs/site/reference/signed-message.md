@@ -4,8 +4,7 @@ The signed message is what an issuer actually signs when it attests an
 income claim, and what `recordIncome` verifies before letting any value
 accrue — see **Receive** in [Operations](operations.md).
 
-It is an eleven-slot, append-only layout. New fields are appended and the
-version bumped; a slot is never reordered, resized, or reused.
+It is an eleven-slot, append-only layout.
 
 | Slot | Field | Width |
 |---:|---|---|
@@ -18,25 +17,31 @@ version bumped; a slot is never reordered, resized, or reused.
 | 8 | `tier` | 8 bits |
 | 9–10 | `claimNonce` (hi, lo) | 128 + 128 bits |
 
-Each `Bytes<32>` field — `recipientId`, `issuerKeyId`, `claimNonce` — is
-carried as two 128-bit field elements rather than degraded into a single
-field element. That is deliberate: a naive byte-degrading conversion
-silently discards the least-significant byte, which would make two
-identities differing only in their last byte sign the *same* message — an
-attacker could grind an account id matching a victim's first 31 bytes in
-256 tries and then replay the issuer's signature into their own account,
-with the signature still verifying. Splitting into two exact 128-bit halves
-avoids that entirely; each half is well under the field modulus, so neither
-is reduced.
+- **MSG-1** An issuer's income claim MUST be signed over the eleven-slot
+  layout in the table above, with the widths given.
+- **MSG-2** Slots MUST NOT be reordered, resized, or reused. A new field is
+  appended and the version is incremented.
+- **MSG-3** A 32-byte field MUST be carried as two exact 128-bit halves,
+  never degraded into a single field element. A byte-degrading conversion
+  discards the least-significant byte, so two identities differing only in
+  their last byte would sign the same message — an attacker could grind an
+  account id matching a victim's first 31 bytes in 256 tries and replay the
+  issuer's signature into their own account.
+
+`recipientId`, `issuerKeyId`, and `claimNonce` are the `Bytes<32>` fields
+`MSG-3` governs. Each half is well under the field modulus, so neither is
+reduced.
 
 ## Where this is defined, twice, and checked once
 
-The eleven-slot layout is defined in two places that must never disagree:
-`buildClaimMessage` in the Compact contract's message module, and
-`encodeSignedMessage` in `@nokto-protocol/schema`. A conformance test asserts
-the two agree slot for slot. If they ever diverged, an issuer would sign one
-message while the circuit verified another — every claim would fail, or,
-worse, the wrong claim would succeed.
+- **MSG-4** The layout MUST be defined identically in the contract and in
+  `@nokto-protocol/schema`, and a conformance test MUST assert the two agree
+  slot for slot.
+
+Concretely: `buildClaimMessage` in the Compact contract's message module,
+and `encodeSignedMessage` in `@nokto-protocol/schema`. If they ever
+diverged, an issuer would sign one message while the circuit verified
+another — every claim would fail, or, worse, the wrong claim would succeed.
 
 The Compact source for `buildClaimMessage` is itself generated (from a
 Python script, because the field-splitting arithmetic is a 32-term Horner
