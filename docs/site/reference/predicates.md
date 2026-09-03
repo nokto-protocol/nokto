@@ -24,11 +24,14 @@ them from one example.
 - **PRED-6** The verifier's challenge MUST NOT form part of the grant, so
   that freshness does not require a new grant per request.
 
-`PRED-4` is this registry's expression of `INV-10`: the invariant states
-the append-only discipline, and its enforcement status — nothing on-chain
-checks a proposal against it, it holds because the proposal process holds
-it — is recorded once, in [Conformance](conformance.md)'s annex, rather
-than repeated here.
+`PRED-4` is this registry's expression of `INV-10`, which states the
+append-only discipline; see [Conformance](conformance.md)'s annex for
+whether anything enforces it.
+
+`PRED-5`'s "id and a version" is not a field this codebase adds to a
+predicate's arguments — it is the registry table below: the `Id` and
+`Version` columns are what "registered" means here, kept alongside the
+circuit name rather than inside it.
 
 `PRED-6` is easy to misread as an omission rather than a boundary. A grant
 authorizes a *question* — this verifier, this predicate, these arguments —
