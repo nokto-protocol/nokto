@@ -9,7 +9,7 @@ const linkClasses =
 
 /**
  * The docs site had no way back to the rest of the project: no header, no
- * wordmark, no link to noktoprotocol.org. This is the minimal fix — a
+ * wordmark, no link back to the hub. This is the minimal fix — a
  * wordmark and a GitHub link, nothing else — not a redesign of the docs
  * shell.
  */
@@ -18,7 +18,7 @@ export function DocsHeader() {
     <header className="border-b border-border">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <a
-          href="https://noktoprotocol.org"
+          href="/"
           className="rounded-sm font-mono text-base font-medium tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           nokto<span className="text-muted-foreground">/docs</span>

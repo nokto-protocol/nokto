@@ -11,6 +11,7 @@ import { useMDXComponents } from '@/mdx-components';
 import { DocsPager } from '@/components/DocsPager';
 import { DocsSearchLoader } from '@/components/DocsSearchLoader';
 import { DocsSidebar } from '@/components/DocsSidebar';
+import { BASE_PATH } from '@/base-path.mjs';
 
 interface DocPage {
   slug: string[];
@@ -37,7 +38,7 @@ const REPO_RAW = 'https://raw.githubusercontent.com/nokto-protocol/nokto/main';
  * routed at the docs root ("/") rather than at the URL its file position
  * would otherwise produce ("/site/"). Without this, a static export has no
  * index.html at all — every link from the hub into the docs, and the bare
- * origin docs.noktoprotocol.org/, lands on the 404 page. Every other page
+ * docs entry point (/docs/), lands on the 404 page. Every other page
  * under site/ and governance/ keeps the URL its position implies; only this
  * one file is special-cased. pageKeyToHref in lib/nav.ts and
  * scripts/collect-content.mjs carry the matching special case, since they
@@ -160,7 +161,14 @@ function resolveHref(href: string, fromRepoRelPath: string): string {
   // empty array for the docs root — so this must check for that with
   // `undefined`, not truthiness: `[]` is itself truthy, and
   // `` `/${[].join('/')}/ ` `` would render as "//" instead of "/".
-  const target = slug === undefined ? `${REPO_BLOB}/${resolved}` : slug.length === 0 ? '/' : `/${slug.join('/')}/`;
+  // Site routes carry the base path themselves: these become plain <a href>
+  // through mdx-components, which Next does not prefix the way it does <Link>.
+  const target =
+    slug === undefined
+      ? `${REPO_BLOB}/${resolved}`
+      : slug.length === 0
+        ? `${BASE_PATH}/`
+        : `${BASE_PATH}/${slug.join('/')}/`;
 
   return hash ? `${target}#${hash}` : target;
 }

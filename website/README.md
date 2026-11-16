@@ -1,10 +1,10 @@
 # Nokto websites
 
-Two Next.js apps, both static exports:
+Two Next.js apps, both static exports, served together on one domain:
 
 - `hub/` — the protocol's public front door (`noktoprotocol.org`): what
   Nokto is, status, governance, security.
-- `docs/` — the documentation site (`docs.noktoprotocol.org`), built from
+- `docs/` — the documentation site (`noktoprotocol.org/docs/`), built from
   allowlisted subtrees of `../docs/` at the repository root. There is no
   documentation framework: `website/docs/scripts/collect-content.mjs`
   collects the content and validates it, and the sidebar, previous/next
@@ -167,39 +167,45 @@ existed.
 
 ## Deploying
 
-Two Vercel projects, one repository, distinguished by root directory:
+One Vercel project, configured by `vercel.json` at the repository root.
+Each app is a Vercel service, built independently and shipped in the same
+deployment, so the hub and the docs are always released, previewed, and
+rolled back together:
 
-| Project | Root directory | Domain | Build | Output |
-|---|---|---|---|---|
-| `nokto-hub` | `website/hub` | `noktoprotocol.org` | `pnpm build` | `out` |
-| `nokto-docs` | `website/docs` | `docs.noktoprotocol.org` | `pnpm build` | `out` |
+| Service | Root | Public path |
+|---|---|---|
+| `hub` | `website/hub` | `/` |
+| `docs` | `website/docs` | `/docs/` |
 
-DNS: `noktoprotocol.org` as the apex and `docs` as a CNAME, configured per
-Vercel's instructions for the account.
+Routing is the ordered `rewrites` list in `vercel.json`: `/docs` and
+everything under it go to `docs`, everything else to `hub`. A service
+receives the original request path, so the docs app is built with
+`basePath: '/docs'` (`website/docs/base-path.mjs`). Next adds that prefix
+to `<Link>` hrefs on its own. It does not add it to plain `<a href>`, which
+is what rendered markdown produces, so the markdown link rewriter in
+`[[...slug]]/page.tsx` adds it explicitly. Links between the two apps are
+plain `<a>` for the same reason in reverse: neither app's router knows the
+other's routes. Neither app calls the other at runtime, so there are no
+service bindings.
 
-Each project's `vercel.json` overrides the plain `pnpm build` shown above
-with a command that also builds `site-shared` first, for the same reason
-`site:build` does locally: Vercel's monorepo install step does not run
-workspace packages' own build scripts, so `site-shared/dist/` would
+No service sets `outputDirectory`. Vercel's Next.js builder reads `.next/`
+and handles `output: 'export'` itself; pointing it at `out/` fails the
+deploy after a successful build, looking for `out/routes-manifest.json`.
+
+DNS: `noktoprotocol.org` as the apex, configured per Vercel's instructions
+for the account.
+
+Each service's `buildCommand` also builds `site-shared` first, for the same
+reason `site:build` does locally: Vercel's monorepo install step does not
+run workspace packages' own build scripts, so `site-shared/dist/` would
 otherwise be missing when either app's build imports it.
 
-**Both projects need "Include files outside the root directory" enabled**
-(Project Settings → Build & Development Settings → Root Directory). This
-is not a formality — both apps read markdown from the repository root at
-build time, `hub` through the shared content reader and `docs` through the
-collector, and by default Vercel uploads to the build container only the
-files inside a project's configured root directory. Leave the setting off
-and every root-level markdown read fails.
-
-**This is the specific thing to check if a deploy fails with a
-missing-file error pointing at a path that plainly exists in the
-repository.** The build succeeds locally — a local build always has the
-whole repository on disk — and fails only in CI, which is what makes it
-confusing the first time: the error names a real path, correctly, from a
-build environment where that path was simply never uploaded. If either
-Vercel project ever reports a missing file under `docs/` or elsewhere
-outside its own `website/*` directory, check this setting before anything
-else.
+Both apps read markdown from the repository root at build time, `hub`
+through the shared content reader and `docs` through the collector. **If a
+deploy fails with a missing-file error pointing at a path that plainly
+exists in the repository**, the build container did not receive that file:
+check what the project uploads before anything else. A local build always
+has the whole repository on disk, so this fails only in CI.
 
 Nothing here pushes or deploys. Both are decisions made once, by a human,
 after review.

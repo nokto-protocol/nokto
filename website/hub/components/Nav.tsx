@@ -20,8 +20,11 @@ const PRIMARY_LINKS = [
   { href: "/security", label: "Security" },
 ] as const;
 
+// Served by a separate app on this same domain, so a plain <a>: a <Link>
+// would try a client-side transition into a route this app does not have.
+const DOCS_HREF = "/docs/";
+
 const EXTERNAL_LINKS = [
-  { href: "https://docs.noktoprotocol.org", label: "Docs" },
   { href: "https://github.com/nokto-protocol/nokto", label: "GitHub" },
 ] as const;
 
@@ -54,6 +57,12 @@ export function Nav() {
                 </NavigationMenuItem>
               );
             })}
+
+            <NavigationMenuItem>
+              <NavigationMenuLink asChild className={linkClasses}>
+                <a href={DOCS_HREF}>Docs</a>
+              </NavigationMenuLink>
+            </NavigationMenuItem>
 
             <NavigationMenuItem aria-hidden="true" className="flex items-center px-1">
               <Separator orientation="vertical" className="h-4" />

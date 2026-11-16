@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "hub": {
+      "root": "website/hub",
+      "framework": "nextjs",
+      "buildCommand": "cd ../.. && pnpm --filter @nokto-protocol/site-shared build && pnpm --filter @nokto-protocol/hub build"
+    },
+    "docs": {
+      "root": "website/docs",
+      "framework": "nextjs",
+      "buildCommand": "cd ../.. && pnpm --filter @nokto-protocol/site-shared build && pnpm --filter @nokto-protocol/docs-site build"
+    }
+  },
+  "rewrites": [
+    { "source": "/docs", "destination": { "service": "docs" } },
+    { "source": "/docs/(.*)", "destination": { "service": "docs" } },
+    { "source": "/(.*)", "destination": { "service": "hub" } }
+  ]
+}
