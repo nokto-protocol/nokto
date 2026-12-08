@@ -15,8 +15,8 @@ export default function HowItWorks() {
       </h1>
 
       <p className="mt-6 text-lg leading-relaxed text-foreground sm:text-xl">
-        An account holds a vault, an income log, and a committed aggregate. Everything that
-        happens to an account is one of five operations.
+        An account belongs to a holder and keeps a vault, an income log, and a committed
+        aggregate. Everything that happens to an account is one of five operations.
       </p>
 
       <h2 className="mt-14 font-mono text-lg font-medium tracking-tight text-foreground">
@@ -25,9 +25,13 @@ export default function HowItWorks() {
 
       <ol className="mt-8 flex list-decimal flex-col gap-6 pl-5 marker:font-mono marker:text-sm marker:text-muted-foreground">
         <li className="leading-relaxed text-foreground">
-          <strong className="font-semibold">Receive.</strong> A registered issuer signs an
-          income claim. Value enters the vault; a commitment is appended to the account's
-          income log at the issuer's assurance tier.
+          <strong className="font-semibold">Receive.</strong> Income enters an account by one
+          of two routes. In the first, the issuer — the platform that pays the holder — signs
+          an income claim, and the circuit checks that signature against the issuer's
+          registered key. In the second, the holder proves on their own that they receive from
+          a given platform, without the platform signing anything; this route is planned and
+          not yet built. Either way, a commitment is appended to the account's income log at
+          an assurance tier that records which route the income came by.
         </li>
         <li className="leading-relaxed text-foreground">
           <strong className="font-semibold">Compose.</strong> A source account attributes its
@@ -37,15 +41,20 @@ export default function HowItWorks() {
         <li className="leading-relaxed text-foreground">
           <strong className="font-semibold">Claim.</strong> A principal exercises its
           entitlement. Value moves within the vault and reaches the holder on withdrawal.
+          Issuers that implement Nokto natively will be able to set rules a claim must satisfy
+          before it settles; this is planned and not yet built.
         </li>
         <li className="leading-relaxed text-foreground">
-          <strong className="font-semibold">Grant.</strong> A holder permits one verifier one
-          predicate answer, time-bounded and revocable. Nothing else in the protocol creates
-          this permission.
+          <strong className="font-semibold">Grant.</strong> The holder decides who may learn
+          what. A grant lets one named verifier ask one exact question — for example, "was
+          income between these two dates at least this amount?" — and expires at a time the
+          holder sets, or earlier if the holder revokes it. Without a grant, no disclosure can
+          be made, and no one but the holder can issue one.
         </li>
         <li className="leading-relaxed text-foreground">
-          <strong className="font-semibold">Disclose.</strong> A verifier receives a ZK proof
-          that a predicate holds — and learns nothing else.
+          <strong className="font-semibold">Disclose.</strong> The holder answers a granted
+          question with a zero-knowledge proof. The verifier learns that the answer is yes —
+          not the total, not any individual amount, and not which accounts contributed to it.
         </li>
       </ol>
 

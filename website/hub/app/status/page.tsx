@@ -3,7 +3,7 @@ import { Separator } from "@/components/ui/separator";
 export const metadata = {
   title: "Status — Nokto",
   description:
-    "Alpha, unaudited, unpublished, undeployed, and blocked upstream — stated as facts with the reasons attached.",
+    "Where the protocol stands today: alpha, unaudited, and not yet published.",
 };
 
 export default function Status() {
@@ -25,20 +25,6 @@ export default function Status() {
             @nokto-protocol/*
           </code>{" "}
           packages are not on npm. Building from source is the only way to run it today.
-        </li>
-        <li className="leading-relaxed text-foreground">
-          <strong className="font-semibold">Not deployed.</strong> Phase 1a is built and
-          tested at the simulator level — the protocol composes and the privacy properties
-          hold at the state level. It has not run against a devnet.
-        </li>
-        <li className="leading-relaxed text-foreground">
-          <strong className="font-semibold">Blocked upstream.</strong> The released client
-          stack requires{" "}
-          <code className="rounded-sm bg-secondary px-1.5 py-0.5 font-mono text-sm">
-            compact-runtime
-          </code>{" "}
-          0.16.0; the contracts are compiled against 0.19.0, and the older compiler that emits
-          0.16.0 has no in-circuit Schnorr — which is the trust anchor of the design.
         </li>
       </ol>
 

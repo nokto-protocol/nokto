@@ -3,18 +3,17 @@
 ## Reporting a vulnerability
 
 Email **security@noktoprotocol.org**. Do not open a public issue, a pull request, or a
-discussion thread.
+discussion thread, so the issue can be fixed before it is public.
 
 Useful to include: what you found, how to reproduce it, which component and version,
-and what you think an attacker gets. A rough report sent early is better than a
-polished one sent late.
+and what you think an attacker could gain. An early, rough report is welcome — it does
+not need to be polished.
 
-You can expect an acknowledgement within three working days and an assessment within
-ten. If you do not hear back, assume the mail was lost rather than ignored, and send
-it again.
+We aim to acknowledge a report within three working days and to share an assessment
+within ten. If you have not heard back by then, please send it again — the message
+may not have reached us.
 
-There is no bug bounty. Saying so up front is fairer than letting you find out
-afterwards.
+There is no bug bounty programme at this stage, and we would rather say so up front.
 
 ## Scope
 
@@ -33,7 +32,6 @@ This protocol is **unaudited and pre-1.0**. No external review of the circuits o
 cryptography has been done. The invariants are tested, which is not the same as
 having been attacked by someone whose job is to break them.
 
-Deployment is blocked upstream, nothing is published to npm, and nothing here should
-be anywhere near real value or real personal data. A finding against this codebase is
-still worth reporting — the point of reporting now is to fix it before any of that
-changes.
+The protocol is not yet deployed or published to npm, and it is not intended for use
+with real value or real personal data at this stage. Findings are still very welcome:
+reporting now means issues can be fixed before that changes.

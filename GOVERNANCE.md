@@ -13,11 +13,11 @@ a commitment while nothing is published, and verifiable by anyone once it is.
 [SCOPE.md](docs/governance/SCOPE.md) explains why that constraint is the one that
 matters.
 
-This is steward-maintained software. It is not consensus governance: there is no
-vote, no council, and no neutral foundation. Saying so plainly is more useful than
-implying a structure that does not exist — you can then judge the protocol on
-whether its interfaces are honest and its decisions are reasoned, which are things
-you can actually check.
+Nokto is steward-maintained today. Decisions are made by the maintainers rather
+than by a vote, a council, or a foundation, and we would rather describe that
+accurately than suggest more structure than exists. What we commit to instead is
+that interfaces are documented, decisions are explained, and both are open for
+anyone to read and question.
 
 ## How decisions are made
 
