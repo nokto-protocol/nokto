@@ -214,10 +214,11 @@ done. No stage starts until the previous commit is green.
   change is made by reading the 6.0.0 package's types, not from memory.
 - `e2e/` gets a `tsconfig.json` and a `typecheck` script. *(Builder's call, settled here.)* It
   runs in the **`contracts` CI job, after `./contracts/build.sh`**, because that is the only job
-  with the compiler and the generated contract. CI builds with `--skip-zk`, so the typecheck's
-  `tsconfig` maps the `managed/account-zk` import to the `--skip-zk` output, whose generated
-  types are the same. The proving keys are not needed to type-check. From this commit on,
-  `e2e/` is gated. The dangling `slice` script is removed or pointed at a file
+  with the compiler and the generated contract. `deploy.ts` imports
+  `managed/account-zk/contract/index.js` by relative path, which a `tsconfig` mapping cannot
+  redirect. So before the typecheck, the job compiles `account.compact` into
+  `managed/account-zk` with `--skip-zk`, whose generated types are the same as a full build's.
+  The proving keys are not needed to type-check. From this commit on, `e2e/` is gated. The dangling `slice` script is removed or pointed at a file
   that exists.
 - The moved-packages rejection from stage 1 is switched on.
 - `v0.1.0.md` frontmatter and *Verified against* rows for these pins. The `observed:` block is
