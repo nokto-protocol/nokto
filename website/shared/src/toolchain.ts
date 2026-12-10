@@ -157,12 +157,50 @@ export function assertNpmPins(tc: Toolchain, sites: DepSite[]): void {
   }
 }
 
-/** The npm scope every package published by Midnight lives under. */
-export const MIDNIGHT_SCOPE = '@midnight-ntwrk/';
+/**
+ * The npm scopes Midnight publishes under. Upstream is moving from
+ * `@midnight-ntwrk/` to `@midnightntwrk/`, and the move is partial: some
+ * packages have a successor under the new scope while others, such as
+ * `compact-runtime`, stay on the old one. A workspace therefore legitimately
+ * mixes both, and a check that knew only one scope would stop seeing part of
+ * the stack.
+ */
+export const MIDNIGHT_SCOPES = ['@midnight-ntwrk/', '@midnightntwrk/'] as const;
+
+/** Whether `name` is published by Midnight, under either scope. */
+export function isMidnightPackage(name: string): boolean {
+  return MIDNIGHT_SCOPES.some((scope) => name.startsWith(scope));
+}
 
 /**
- * The other direction from `assertNpmPins`: every direct `@midnight-ntwrk/*`
- * dependency the workspace declares must be pinned by the manifest.
+ * A package that moved scope upstream. `from` and `to` are full package names:
+ * the old one is deprecated or abandoned on npm, the new one replaces it.
+ */
+export interface MovedPackage {
+  from: string;
+  to: string;
+  reason: string;
+}
+
+/**
+ * A moved package must not stay declared under its old name. The old name still
+ * resolves on npm, so nothing else fails: the workspace would keep installing a
+ * deprecated package and every pin check would stay green.
+ */
+export function assertNoMovedPackages(sites: DepSite[], moved: readonly MovedPackage[]): void {
+  for (const site of sites) {
+    const hit = moved.find((m) => m.from === site.name);
+    if (!hit) continue;
+    throw new Error(
+      `${site.pkg}/package.json ${site.field} declares ${hit.from}, which moved to ` +
+        `${hit.to} (${hit.reason}). Depend on ${hit.to} instead.`,
+    );
+  }
+}
+
+/**
+ * The other direction from `assertNpmPins`: every direct dependency under a
+ * Midnight scope (`@midnight-ntwrk/*` or `@midnightntwrk/*`) the workspace declares must be pinned by the manifest.
  *
  * Without this, a new Midnight dependency can be added at any version and
  * every check stays green — the manifest would describe a shrinking fraction
@@ -185,7 +223,7 @@ export function assertMidnightDepsPinned(
   const pinned = new Set(Object.keys(tc.npm));
   const exempted = new Set(exempt);
   for (const site of sites) {
-    if (!site.name.startsWith(MIDNIGHT_SCOPE)) continue;
+    if (!isMidnightPackage(site.name)) continue;
     if (pinned.has(site.name) || exempted.has(site.name)) continue;
     throw new Error(
       `${site.pkg}/package.json ${site.field} declares ${site.name}@${site.version}, but ` +

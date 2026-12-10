@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   assertLanguagePragmas,
   assertMidnightDepsPinned,
+  assertNoMovedPackages,
   assertNpmPins,
   assertRootFields,
   parsePragma,
@@ -83,11 +84,18 @@ async function collectPragmaSites() {
 // beside the name. See assertMidnightDepsPinned for when that is right.
 const UNPINNED_MIDNIGHT_DEPS = [];
 
+// Packages that moved from @midnight-ntwrk/ to @midnightntwrk/ and must no
+// longer be declared under the old name. Empty until a package moves; each
+// entry is { from, to, reason } with full package names. See
+// assertNoMovedPackages.
+const MOVED_MIDNIGHT_PACKAGES = [];
+
 const toolchain = parseToolchain(await readJson('toolchain.json'));
 const depSites = await collectDepSites();
 
 assertNpmPins(toolchain, depSites);
 assertMidnightDepsPinned(toolchain, depSites, UNPINNED_MIDNIGHT_DEPS);
+assertNoMovedPackages(depSites, MOVED_MIDNIGHT_PACKAGES);
 assertLanguagePragmas(toolchain, await collectPragmaSites());
 assertRootFields(toolchain, await readJson('package.json'));
 

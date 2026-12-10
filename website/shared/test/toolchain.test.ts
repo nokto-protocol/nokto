@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   assertLanguagePragmas,
   assertMidnightDepsPinned,
+  assertNoMovedPackages,
   assertNpmPins,
   assertRootFields,
+  isMidnightPackage,
   parsePragma,
   parseToolchain,
 } from '../src/toolchain.js';
@@ -66,6 +68,47 @@ describe('assertNpmPins', () => {
   });
 });
 
+describe('isMidnightPackage', () => {
+  it('recognises both Midnight scopes', () => {
+    expect(isMidnightPackage('@midnight-ntwrk/compact-runtime')).toBe(true);
+    expect(isMidnightPackage('@midnightntwrk/ledger-v9')).toBe(true);
+  });
+
+  it('rejects other names', () => {
+    expect(isMidnightPackage('@midnight/foo')).toBe(false);
+    expect(isMidnightPackage('effect')).toBe(false);
+  });
+});
+
+describe('assertNoMovedPackages', () => {
+  const moved = [
+    { from: '@midnight-ntwrk/compact-js', to: '@midnightntwrk/compact-js', reason: 'deprecated on npm' },
+  ];
+
+  it('rejects a moved package under its old scope', () => {
+    const sites = [
+      { pkg: 'e2e', field: 'dependencies', name: '@midnight-ntwrk/compact-js', version: '2.0.0' },
+    ];
+    const run = () => assertNoMovedPackages(sites, moved);
+    expect(run).toThrow(/@midnightntwrk\/compact-js/);
+    expect(run).toThrow(/e2e/);
+  });
+
+  it('passes when no site uses a moved name', () => {
+    const sites = [
+      { pkg: 'e2e', field: 'dependencies', name: '@midnightntwrk/compact-js', version: '2.0.0' },
+    ];
+    expect(() => assertNoMovedPackages(sites, moved)).not.toThrow();
+  });
+
+  it('passes with an empty list', () => {
+    const sites = [
+      { pkg: 'e2e', field: 'dependencies', name: '@midnight-ntwrk/compact-js', version: '2.0.0' },
+    ];
+    expect(() => assertNoMovedPackages(sites, [])).not.toThrow();
+  });
+});
+
 describe('assertMidnightDepsPinned', () => {
   const wallet = {
     pkg: 'e2e',
@@ -97,6 +140,15 @@ describe('assertMidnightDepsPinned', () => {
         '@midnight-ntwrk/wallet-sdk-facade',
       ]),
     ).not.toThrow();
+  });
+
+  it('flags an unpinned @midnightntwrk dependency', () => {
+    const sites = [
+      { pkg: 'e2e', field: 'dependencies', name: '@midnightntwrk/ledger-v9', version: '1.0.2' },
+    ];
+    expect(() => assertMidnightDepsPinned(parseToolchain(manifest), sites)).toThrow(
+      /@midnightntwrk\/ledger-v9/,
+    );
   });
 
   // Only the Midnight scope is volatile enough to be worth pinning this way.
