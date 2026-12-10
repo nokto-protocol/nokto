@@ -1,14 +1,14 @@
 {
   "compact": {
-    "cli": "0.5.2",
-    "compiler": "0.34.0",
-    "language": "0.26.0"
+    "cli": "0.5.3",
+    "compiler": "0.37.0",
+    "language": "0.29.0"
   },
   "node": ">=22",
   "pnpm": "11.3.0",
   "npm": {
     "@midnight-ntwrk/compact-js": "2.5.1",
-    "@midnight-ntwrk/compact-runtime": "0.19.0",
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
     "@midnight-ntwrk/ledger-v8": "8.1.1",
     "@midnight-ntwrk/midnight-js-contracts": "4.1.1",
     "@midnight-ntwrk/midnight-js-http-client-proof-provider": "4.1.1",

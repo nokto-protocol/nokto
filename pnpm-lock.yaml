@@ -21,8 +21,8 @@ importers:
   contracts:
     dependencies:
       '@midnight-ntwrk/compact-runtime':
-        specifier: 0.19.0
-        version: 0.19.0
+        specifier: 0.22.0
+        version: 0.22.0
       '@nokto-protocol/schema':
         specifier: workspace:*
         version: link:../packages/schema
@@ -40,8 +40,8 @@ importers:
         specifier: 2.5.1
         version: 2.5.1
       '@midnight-ntwrk/compact-runtime':
-        specifier: 0.19.0
-        version: 0.19.0
+        specifier: 0.22.0
+        version: 0.22.0
       '@midnight-ntwrk/ledger-v8':
         specifier: 8.1.1
         version: 8.1.1
@@ -807,8 +807,8 @@ packages:
   '@midnight-ntwrk/compact-runtime@0.16.0':
     resolution: {integrity: sha512-UR8+MI5zol+gkne17ZZru8xmZNf11xMgQJkiLT9KWsF+QD8Wuz1WONaqQLL0RAZ2aN2XlRsBFd0ViKDVh8prFw==}
 
-  '@midnight-ntwrk/compact-runtime@0.19.0':
-    resolution: {integrity: sha512-0q1ZOlyPdCCEasAxlHxagO6Sb+Db5GM6qYPQ+c+cp71NRxQgiY0Wd0/LIoshQTs+OBISb4XTjiNQ1lxcKR79qQ==}
+  '@midnight-ntwrk/compact-runtime@0.22.0':
+    resolution: {integrity: sha512-U8Sz0pPIAwzvslgYRp/u5oBemtsE1yp4YZVr0onIqKRFp9EuBD6CkTFmzf5JtFK7f8yM94pKRkuL3/kCx6NRDg==}
 
   '@midnight-ntwrk/ledger-v8@8.1.0':
     resolution: {integrity: sha512-rwOVP5kBwACpYmmY6+oLeaiM3e5gHscRMjbZUOntOC5QdtqLdpeep6eQW1OngI+sxjjdVoGg2eE16sLf+DAHmQ==}
@@ -894,8 +894,8 @@ packages:
   '@midnight-ntwrk/zkir-v2@2.1.0':
     resolution: {integrity: sha512-UDMujjzCt0SA89uqOFWUL4LZTkxVAS8JjvOaYMAgxlSrWfN7m5th1R1qGlpDJuSH39rbWt6WwtuK3k08Mta6LA==}
 
-  '@midnightntwrk/onchain-runtime-v4@4.0.0-rc.3':
-    resolution: {integrity: sha512-LAf4g3vgwtPqActbi5RAoZcfYduqnFqtsHN+i1s/Mcb5vi2yMbPmpSOJ0YCCIGb2S/qY7G5tQARHVD0PJyHSNA==}
+  '@midnightntwrk/onchain-runtime-v4@4.0.2':
+    resolution: {integrity: sha512-Y5IcEZjr3LvQbQSGaiZsaVjGtHSLWS5rF9HsYZnjKDmbPxmW3XzjvHrHOkKxVKLmNohb8NPUrFTx1USwsE7jWw==}
 
   '@modelcontextprotocol/sdk@1.30.0':
     resolution: {integrity: sha512-xKd8OIzlqNzcqcNumGAa6g+PW2kjD5vrpcKOnfldAUPP3j7lnqMPwlTXQm8gF+UwH72z0lqaRbjr9hqGz0eITA==}
@@ -4988,9 +4988,9 @@ snapshots:
       '@types/object-inspect': 1.13.0
       object-inspect: 1.13.4
 
-  '@midnight-ntwrk/compact-runtime@0.19.0':
+  '@midnight-ntwrk/compact-runtime@0.22.0':
     dependencies:
-      '@midnightntwrk/onchain-runtime-v4': 4.0.0-rc.3
+      '@midnightntwrk/onchain-runtime-v4': 4.0.2
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
       '@types/object-inspect': 1.13.0
@@ -5255,7 +5255,7 @@ snapshots:
 
   '@midnight-ntwrk/zkir-v2@2.1.0': {}
 
-  '@midnightntwrk/onchain-runtime-v4@4.0.0-rc.3': {}
+  '@midnightntwrk/onchain-runtime-v4@4.0.2': {}
 
   '@modelcontextprotocol/sdk@1.30.0(zod@3.25.76)':
     dependencies:

@@ -14,10 +14,11 @@ ZK="--skip-zk"
 # compiler cannot produce artefacts no record describes.
 #
 # Both output formats were established by running the commands, not recalled:
-#   compact --version          -> "compact 0.5.2"
-#   compact compile --version  -> "0.34.0"
-# Taking the last whitespace-separated field of the first line is correct for
-# both, and survives a future "compact CLI 0.6.0"-style prefix change.
+#   compact --version          -> "compact 0.5.3"
+#   compact compile --version  -> "0.37.0 (60d8bf030 2026-12-01)"
+# The compiler's output gained a build suffix in 0.37.0, so the version is the
+# first X.Y.Z token of the first line rather than its last field. That is
+# correct for both, and survives a prefix or suffix change.
 pin() {
   node -p "JSON.parse(require('fs').readFileSync('../toolchain.json','utf8')).compact.$1"
 }
@@ -34,8 +35,9 @@ check_version() {
 
 expected_cli="$(pin cli)"
 expected_compiler="$(pin compiler)"
-actual_cli="$(compact --version | head -1 | awk '{print $NF}')"
-actual_compiler="$(compact compile --version | head -1 | awk '{print $NF}')"
+semver() { head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1; }
+actual_cli="$(compact --version | semver)"
+actual_compiler="$(compact compile --version | semver)"
 
 check_version "compact CLI"      "$expected_cli"      "$actual_cli"
 check_version "Compact compiler" "$expected_compiler" "$actual_compiler"

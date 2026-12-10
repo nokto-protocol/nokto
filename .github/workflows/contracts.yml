@@ -36,11 +36,15 @@ jobs:
       # with "tar (child): xz: Cannot exec" and "Failed to spawn artifact
       # extraction command" respectively, neither of which names the missing
       # package. If this job ever moves to a container, install them first.
+      #
+      # The CLI is pinned like the compiler: each compact-v<version> release
+      # carries its own installer, which installs that version, not latest.
       - name: Install the Compact toolchain
         run: |
           if ! command -v compact >/dev/null 2>&1; then
+            cli="$(node -p "require('./toolchain.json').compact.cli")"
             curl --proto '=https' --tlsv1.2 -LsSf \
-              https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+              "https://github.com/midnightntwrk/compact/releases/download/compact-v${cli}/compact-installer.sh" | sh
           fi
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 

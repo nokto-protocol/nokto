@@ -1,10 +1,11 @@
 /**
  * Test simulator for Compact contracts.
  *
- * Wraps @midnight-ntwrk/compact-runtime 0.19 so tests can call impure circuits
+ * Wraps @midnight-ntwrk/compact-runtime 0.22 so tests can call impure circuits
  * without threading CircuitContexts by hand. Circuits are async in this runtime
- * version, and `createCircuitContext` takes eleven arguments — both are easy to
- * get wrong from memory.
+ * version, and `createCircuitContext` takes one `CircuitContextOptions` object
+ * (see the runtime's dist/circuit-context.d.ts) — both are easy to get wrong
+ * from memory.
  */
 import {
   createCircuitContext,
@@ -39,13 +40,13 @@ export class Sim<PS> {
       createConstructorContext(privateState, coinPK),
       ...(options.args ?? []),
     );
-    sim.ctx = createCircuitContext(
-      'constructor',
-      sim.address,
-      coinPK,
-      init.currentContractState.data,
-      init.currentPrivateState,
-    );
+    sim.ctx = createCircuitContext({
+      circuitId: 'constructor',
+      contractAddress: sim.address,
+      coinPublicKeyOrZswapState: coinPK,
+      contractState: init.currentContractState.data,
+      privateState: init.currentPrivateState,
+    });
     return sim;
   }
 
