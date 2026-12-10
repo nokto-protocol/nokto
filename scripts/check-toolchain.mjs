@@ -85,10 +85,87 @@ async function collectPragmaSites() {
 const UNPINNED_MIDNIGHT_DEPS = [];
 
 // Packages that moved from @midnight-ntwrk/ to @midnightntwrk/ and must no
-// longer be declared under the old name. Empty until a package moves; each
-// entry is { from, to, reason } with full package names. See
-// assertNoMovedPackages.
-const MOVED_MIDNIGHT_PACKAGES = [];
+// longer be declared under the old name. Each entry is { from, to, reason }
+// with full package names, and the reason is the evidence it moved. See
+// assertNoMovedPackages. compact-runtime is deliberately absent: the new-scope
+// Midnight.js and compact-js depend on it under the old name.
+const MOVED_MIDNIGHT_PACKAGES = [
+  {
+    from: '@midnight-ntwrk/compact-js',
+    to: '@midnightntwrk/compact-js',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/compact-js',
+  },
+  {
+    from: '@midnight-ntwrk/midnight-js-contracts',
+    to: '@midnightntwrk/midnight-js-contracts',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/midnight-js-contracts',
+  },
+  {
+    from: '@midnight-ntwrk/midnight-js-http-client-proof-provider',
+    to: '@midnightntwrk/midnight-js-http-client-proof-provider',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/midnight-js-http-client-proof-provider',
+  },
+  {
+    from: '@midnight-ntwrk/midnight-js-indexer-public-data-provider',
+    to: '@midnightntwrk/midnight-js-indexer-public-data-provider',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/midnight-js-indexer-public-data-provider',
+  },
+  {
+    from: '@midnight-ntwrk/midnight-js-level-private-state-provider',
+    to: '@midnightntwrk/midnight-js-level-private-state-provider',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/midnight-js-level-private-state-provider',
+  },
+  {
+    from: '@midnight-ntwrk/midnight-js-node-zk-config-provider',
+    to: '@midnightntwrk/midnight-js-node-zk-config-provider',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/midnight-js-node-zk-config-provider',
+  },
+  {
+    from: '@midnight-ntwrk/midnight-js-types',
+    to: '@midnightntwrk/midnight-js-types',
+    reason: 'npm deprecation notice on the old name: Moved to @midnightntwrk/midnight-js-types',
+  },
+  {
+    from: '@midnight-ntwrk/ledger-v9',
+    to: '@midnightntwrk/ledger-v9',
+    reason: 'no deprecation notice; dependents import the new scope: midnight-js-protocol 6.0.0, compact-js 6.1.0 and the wallet SDK depend on @midnightntwrk/ledger-v9',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-abstractions',
+    to: '@midnightntwrk/wallet-sdk-abstractions',
+    reason: 'no deprecation notice; dependents import the new scope: wallet-sdk-facade 5.0.1 depends on @midnightntwrk/wallet-sdk-abstractions',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-address-format',
+    to: '@midnightntwrk/wallet-sdk-address-format',
+    reason: 'no deprecation notice; dependents import the new scope: wallet-sdk-facade 5.0.1 depends on @midnightntwrk/wallet-sdk-address-format',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-dust-wallet',
+    to: '@midnightntwrk/wallet-sdk-dust-wallet',
+    reason: 'no deprecation notice; dependents import the new scope: wallet-sdk-facade 5.0.1 depends on @midnightntwrk/wallet-sdk-dust-wallet',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-hd',
+    to: '@midnightntwrk/wallet-sdk-hd',
+    reason: 'no deprecation notice; dependents import the new scope: wallet-sdk-facade 5.0.1 depends on @midnightntwrk/wallet-sdk-hd',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-shielded',
+    to: '@midnightntwrk/wallet-sdk-shielded',
+    reason: 'no deprecation notice; dependents import the new scope: wallet-sdk-facade 5.0.1 depends on @midnightntwrk/wallet-sdk-shielded',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-unshielded-wallet',
+    to: '@midnightntwrk/wallet-sdk-unshielded-wallet',
+    reason: 'no deprecation notice; dependents import the new scope: wallet-sdk-facade 5.0.1 depends on @midnightntwrk/wallet-sdk-unshielded-wallet',
+  },
+  {
+    from: '@midnight-ntwrk/wallet-sdk-facade',
+    to: '@midnightntwrk/wallet-sdk-facade',
+    reason: 'no deprecation notice; moves with the rest of the wallet SDK, whose packages all import the new scope',
+  },
+];
 
 const toolchain = parseToolchain(await readJson('toolchain.json'));
 const depSites = await collectDepSites();

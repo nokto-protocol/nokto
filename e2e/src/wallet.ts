@@ -1,21 +1,21 @@
 import WebSocket from 'ws';
 (globalThis as any).WebSocket = WebSocket;
 
-import { HDWallet, Roles } from '@midnight-ntwrk/wallet-sdk-hd';
+import { HDWallet, Roles, type WalletSeeds } from '@midnightntwrk/wallet-sdk-hd';
 import {
   WalletEntrySchema,
   WalletFacade,
   type DefaultConfiguration,
-} from '@midnight-ntwrk/wallet-sdk-facade';
-import { ShieldedWallet } from '@midnight-ntwrk/wallet-sdk-shielded';
+} from '@midnightntwrk/wallet-sdk-facade';
+import { ShieldedWallet } from '@midnightntwrk/wallet-sdk-shielded';
 import {
   PublicKey,
   UnshieldedWallet,
   createKeystore,
-} from '@midnight-ntwrk/wallet-sdk-unshielded-wallet';
-import { DustWallet } from '@midnight-ntwrk/wallet-sdk-dust-wallet';
-import { InMemoryTransactionHistoryStorage } from '@midnight-ntwrk/wallet-sdk-abstractions';
-import * as ledger from '@midnight-ntwrk/ledger-v8';
+} from '@midnightntwrk/wallet-sdk-unshielded-wallet';
+import { DustWallet } from '@midnightntwrk/wallet-sdk-dust-wallet';
+import { InMemoryTransactionHistoryStorage } from '@midnightntwrk/wallet-sdk-abstractions';
+import * as ledger from '@midnightntwrk/ledger-v9';
 
 /**
  * Devnet wiring. Local only — every endpoint here is a container on this
@@ -41,10 +41,17 @@ export function buildKeysFromSeed(seed: Uint8Array) {
   if (derived.type !== 'keysDerived') throw new Error(`deriveKeysAt failed: ${derived.type}`);
   hd.hdWallet.clear();
   const k = derived.keys as Record<number, Uint8Array>;
+  // The wallets start from seeds, not key objects: each ledger version derives
+  // its own keys from them. The v9 keys are kept for the provider's public keys.
+  const seeds: WalletSeeds = {
+    shielded: k[Roles.Zswap]!,
+    unshielded: k[Roles.NightExternal]!,
+    dust: k[Roles.Dust]!,
+  };
   return {
-    shieldedSecretKeys: ledger.ZswapSecretKeys.fromSeed(k[Roles.Zswap]!),
-    dustSecretKey: ledger.DustSecretKey.fromSeed(k[Roles.Dust]!),
-    unshieldedKeystore: createKeystore(k[Roles.NightExternal]!, NETWORK_ID),
+    seeds,
+    shieldedSecretKeys: ledger.ZswapSecretKeys.fromSeed(seeds.shielded),
+    unshieldedKeystore: createKeystore({ kind: 'schnorr', secret: seeds.unshielded }, NETWORK_ID),
   };
 }
 
@@ -73,15 +80,15 @@ export async function initWallet(
 ): Promise<WalletFacade> {
   const wallet = await WalletFacade.init({
     configuration,
-    shielded: (cfg) => ShieldedWallet(cfg).startWithSecretKeys(keys.shieldedSecretKeys),
+    shielded: (cfg) => ShieldedWallet(cfg).startWithSeed(keys.seeds.shielded),
     unshielded: (cfg) =>
       UnshieldedWallet(cfg).startWithPublicKey(PublicKey.fromKeyStore(keys.unshieldedKeystore)),
     dust: (cfg) =>
-      DustWallet(cfg).startWithSecretKey(
-        keys.dustSecretKey,
+      DustWallet(cfg).startWithSeed(
+        keys.seeds.dust,
         ledger.LedgerParameters.initialParameters().dust,
       ),
   });
-  await wallet.start(keys.shieldedSecretKeys, keys.dustSecretKey);
+  await wallet.start(keys.seeds);
   return wallet;
 }

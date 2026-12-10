@@ -173,7 +173,9 @@ done. No stage starts until the previous commit is green.
 - A short, explicit list of **packages known to have moved** (for now, `compact-js` and the
   `midnight-js-*` family) is rejected under the old scope, with the reason beside it, in the
   same style as `UNPINNED_MIDNIGHT_DEPS`. `compact-runtime` is deliberately not on it (see
-  Constraints).
+  Constraints). *(Adjusted in stage 3, minor: the list also names `ledger-v9` and the seven
+  `wallet-sdk-*` packages. They carry no deprecation notice, but their dependents import the
+  new scope, which is the same reason.)*
 - The rejection only fires on stage 3's pins. At stage 1, today's old-scope pins of moved
   packages must still pass, or the stage-1 commit could not be green. The builder decides how:
   for example, the list starts empty and stage 3 fills it, or the rule is written in stage 1
@@ -207,7 +209,10 @@ done. No stage starts until the previous commit is green.
 ### Stage 3 — Client side
 
 - `toolchain.json` and `e2e/package.json`: every client package from the table above, under
-  `@midnightntwrk/`. `ledger-v8` and `midnight-js-network-id` removed.
+  `@midnightntwrk/`. `ledger-v8` and `midnight-js-network-id` removed. *(Adjusted in stage 3,
+  minor: `@midnightntwrk/midnight-js-types` 6.0.0 is pinned as well. `createLedger9WalletProvider`
+  and `createLedger9MidnightProvider`, which the 6.0.0 provider set needs, are exported only
+  from it.)*
 - `compact-js` 6.1.0 also lands wherever it is pinned.
 - `e2e/src`: imports move to the new scope and to `ledger-v9`. `setNetworkId` is replaced
   by whatever Midnight.js 6 uses to carry the network id (provider or wallet config). Any API

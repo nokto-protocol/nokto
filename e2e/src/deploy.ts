@@ -1,9 +1,9 @@
 import { Buffer } from 'node:buffer';
-import { deployContract } from '@midnight-ntwrk/midnight-js-contracts';
-import * as CompiledContract from '@midnight-ntwrk/compact-js/effect/CompiledContract';
-// @ts-expect-error — generated output, no ambient types outside the contracts package
+import { deployContract } from '@midnightntwrk/midnight-js-contracts';
+import * as CompiledContract from '@midnightntwrk/compact-js/effect/CompiledContract';
+import type { Contract as CompactContract } from '@midnightntwrk/compact-js/effect/Contract';
 import { Contract } from '../../contracts/managed/account-zk/contract/index.js';
-import { MidnightBech32m } from '@midnight-ntwrk/wallet-sdk-address-format';
+import { MidnightBech32m } from '@midnightntwrk/wallet-sdk-address-format';
 import { NETWORK_ID, buildConfiguration, buildKeysFromSeed, initWallet } from './wallet.js';
 import { buildProviders } from './providers.js';
 import { accountWitnesses, emptyPrivateState, sk } from './witnesses.js';
@@ -21,24 +21,30 @@ async function main() {
   console.log('wallet synced');
 
   const accountId = MidnightBech32m.encode(NETWORK_ID, synced.unshielded.address).asString();
-  const providers = buildProviders(wallet, keys, ZK_CONFIG, '.nokto-e2e-state', accountId);
+  const providers = buildProviders<CompactContract.ProvableCircuitId<Contract>>(
+    wallet,
+    keys,
+    ZK_CONFIG,
+    '.nokto-e2e-state',
+    accountId,
+  );
 
   // midnight-js takes a CompiledContract binding, not a raw contract instance:
   // the witnesses and the compiled assets are supplied as context.
   const compiledContract = CompiledContract.make('nokto-account', Contract).pipe(
-    CompiledContract.withWitnesses(accountWitnesses as never),
+    CompiledContract.withWitnesses(accountWitnesses),
     CompiledContract.withCompiledFileAssets(ZK_CONFIG),
   );
 
   console.log('deploying account contract (this proves AND submits)...');
   const started = Date.now();
-  const deployed = await deployContract(providers as never, {
+  const deployed = await deployContract(providers, {
     compiledContract,
     privateStateId: 'nokto-account',
     initialPrivateState: emptyPrivateState(ADMIN),
-  } as never);
+  });
 
-  const address = (deployed as any).deployTxData.public.contractAddress;
+  const address = deployed.deployTxData.public.contractAddress;
   console.log(`deployed in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   console.log(`CONTRACT_ADDRESS=${address}`);
 

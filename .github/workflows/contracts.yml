@@ -61,3 +61,12 @@ jobs:
       - run: ./contracts/build.sh
 
       - run: pnpm --filter contracts test
+
+      # e2e/src/deploy.ts imports the generated account contract from
+      # managed/account-zk by relative path, so the typecheck needs it there.
+      # --skip-zk skips only proving-key generation (compact compile --help),
+      # and the typecheck reads only the generated TypeScript.
+      - name: Compile the account contract for the e2e typecheck
+        run: compact compile --skip-zk contracts/account/account.compact contracts/managed/account-zk
+
+      - run: pnpm --filter e2e typecheck
