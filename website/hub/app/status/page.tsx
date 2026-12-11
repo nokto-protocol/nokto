@@ -3,7 +3,7 @@ import { Separator } from "@/components/ui/separator";
 export const metadata = {
   title: "Status — Nokto",
   description:
-    "Alpha, unaudited, unpublished, undeployed, and blocked upstream — stated as facts with the reasons attached.",
+    "Alpha, unaudited, unpublished, and undeployed — stated as facts with the reasons attached.",
 };
 
 export default function Status() {
@@ -32,13 +32,14 @@ export default function Status() {
           hold at the state level. It has not run against a devnet.
         </li>
         <li className="leading-relaxed text-foreground">
-          <strong className="font-semibold">Blocked upstream.</strong> The released client
-          stack requires{" "}
+          <strong className="font-semibold">Not yet demonstrated.</strong> The contracts are
+          compiled against{" "}
           <code className="rounded-sm bg-secondary px-1.5 py-0.5 font-mono text-sm">
             compact-runtime
           </code>{" "}
-          0.16.0; the contracts are compiled against 0.19.0, and the older compiler that emits
-          0.16.0 has no in-circuit Schnorr — which is the trust anchor of the design.
+          0.22.0, the version the released Midnight.js 6 client stack uses, and the end-to-end
+          package type-checks against that stack. Deploy, proof generation and transaction
+          submission have not been run.
         </li>
       </ol>
 

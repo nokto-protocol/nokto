@@ -29,6 +29,14 @@ a capability exists on devnet says nothing about the others.
 Every entry below was established against Compact CLI 0.5.2, compiler 0.34.0,
 language 0.26.0, on 2026-09-02.
 
+On 2026-12-10 the toolchain moved to Compact CLI 0.5.3, compiler 0.37.0, language
+0.29.0, and Midnight.js 6.0.0. Against it, the program under *Cross-contract calls*
+was recompiled and is still accepted, which also re-establishes a contract type as a
+circuit parameter; removing its `disclose()` is still rejected with the diagnostic
+shown under *Privacy of cross-contract arguments*; and *SDK support* was re-read
+against Midnight.js 6.0.0. The other entries were not re-checked on the new
+toolchain, and stand at the level and date above.
+
 ## Summary
 
 | Capability | The pattern needs it for | Available? |
@@ -39,7 +47,7 @@ language 0.26.0, on 2026-09-02.
 | Privacy of cross-contract arguments | Composing without publishing who composed | **Unsettled — treat as public** |
 | Contract types as circuit parameters | Passing an account to a circuit | Yes |
 | Enforcement of the callee witness rule | Failing early rather than late | No |
-| SDK support for cross-contract calls | Building such a transaction at all | Beta only |
+| SDK support for cross-contract calls | Building such a transaction at all | Yes, in a released SDK; not exercised here |
 | Coin ciphertexts on `sendShielded` | Pushing value to a third party | No |
 
 ---
@@ -100,7 +108,7 @@ page is stale — the language accepts the program above, and the client SDK shi
 assembly. Where documentation and the compiler disagree, the compiler is the authority.
 
 **Meanwhile** availability is tracked separately from usability: see *SDK support* below,
-which is the binding constraint today.
+and *Privacy of cross-contract arguments*, which is the open question.
 
 **We would know it changed** by recompiling the program above against a new toolchain.
 
@@ -225,17 +233,22 @@ disagree, and the documented behaviour is the more useful of the two.*
 **The pattern needs** a client able to assemble, prove, and submit a transaction whose
 call tree spans several contracts.
 
-**Midnight provides** that in `@midnight-ntwrk/midnight-js` v5, through a registry that
-resolves proving artifacts across a set of compiled contracts. The published `latest` tag
-is `4.1.1`; v5 exists only as a beta.
+**Midnight provides** that in Midnight.js 6.0.0, a released version and the one this
+project pins. `@midnightntwrk/midnight-js-contracts` declares a
+`Ledger9CrossContractConfig`, documented as enabling cross-contract calls during
+circuit execution, which `createUnprovenCallTxFromInitialStates` accepts. It resolves
+callee states through a public data provider at a fixed block, and a callee's address
+to its compiled module through a `moduleProvider`.
 
-**This is the binding constraint today.** The language permits the call and the network is
-reported to execute it, but a client cannot build the transaction without adopting a beta
-across the whole dependency set. This project pins `4.1.1`.
+**Meanwhile** nothing here has built such a transaction. The end-to-end package
+type-checks against 6.0.0 and has not been run against a network, so the client side
+is available rather than demonstrated.
 
-**We would know it changed** when v5 publishes to `latest`.
+**We would know it works** when a transaction whose call tree spans two contracts is
+built, proved, and submitted against a devnet.
 
-*Verification level: source-read, from the published registry metadata.*
+*Verification level: source-read, from the type declarations published in
+`@midnightntwrk/midnight-js-contracts` 6.0.0.*
 
 ## Coin ciphertexts on `sendShielded`
 

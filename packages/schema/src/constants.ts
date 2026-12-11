@@ -27,10 +27,14 @@ export type AssuranceTier = (typeof AssuranceTier)[keyof typeof AssuranceTier];
 export const PROTOCOL = {
   MAX_DEPTH: 4,
   /**
-   * Measured, not chosen. The proving key doubles from fan-in 2 to 4 to 8 and
-   * then stops (x1.01 from 8 to 16) because PLONK pads to a power-of-two
-   * domain — so 8 and 16 cost the same to prove, and picking 8 would pay for
-   * 16 and use half. Fan-in 32 does not compile on real hardware.
+   * Chosen from a measurement on compiler 0.34.0: there the proving key
+   * doubled from fan-in 2 to 4 to 8 and then stopped (x1.01 from 8 to 16)
+   * because PLONK pads to a power-of-two domain, so 8 and 16 cost the same to
+   * prove. That plateau is not re-established on compiler 0.37.0, where the
+   * key is flat from 2 to 4 and doubles at 8 and again at 16. The value is
+   * kept unchanged pending the batched fold; see
+   * `docs/site/releases/v0.1.0.md`. Fan-in 32 has not compiled to completion
+   * on either compiler.
    *
    * The fold is generated, not parameterised (Compact has no mutable locals),
    * so this constant DOCUMENTS what the deployed contract was generated with.

@@ -33,7 +33,7 @@ This protocol is **unaudited and pre-1.0**. No external review of the circuits o
 cryptography has been done. The invariants are tested, which is not the same as
 having been attacked by someone whose job is to break them.
 
-Deployment is blocked upstream, nothing is published to npm, and nothing here should
+Nothing is deployed, nothing is published to npm, and nothing here should
 be anywhere near real value or real personal data. A finding against this codebase is
 still worth reporting — the point of reporting now is to fix it before any of that
 changes.

@@ -8,10 +8,13 @@
 //     circuit folds ONE source per call; a batched variant would be an unrolled
 //     chain generated at a fixed fan-in.
 //   * `fold` is a reserved keyword and cannot name a circuit.
-//   * MAX_FANIN is 16, measured: the proving key stops growing between fan-in 8
-//     and 16 because PLONK pads to a power-of-two domain, so a 16-way batch
-//     costs what an 8-way does. Batching is therefore the obvious next step —
-//     one proof per source is roughly sixteen times more expensive than needed.
+//   * MAX_FANIN is 16, chosen from a measurement on compiler 0.34.0, where the
+//     proving key stopped growing between fan-in 8 and 16 because PLONK pads
+//     to a power-of-two domain. That plateau is not re-established on 0.37.0,
+//     where the key doubles from 8 to 16; the value is kept unchanged pending
+//     the batched fold (docs/site/releases/v0.1.0.md). Batching is still the
+//     obvious next step: one proof per source means sixteen proofs where a
+//     16-way batch needs one.
 
 witness sourceAggregate(): Aggregate;
 witness sourceAggregateNonce(): Bytes<32>;

@@ -53,12 +53,14 @@ A constant, `MAX_FANIN = 16`, already exists for a fan-in-bounded *batched*
 fold circuit — folding many sources in one proof instead of one source per
 proof — but that circuit is not yet built; the entitlement module's own
 comments describe it as the obvious next step, not a shipped one. The
-number is measured, not chosen: the proving key for such a batched fold
-stops growing between fan-in 8 and 16, because PLONK pads to a power-of-two
-domain, so 8 and 16 cost the same to prove and picking 8 would pay for 16
-while using half of it. Today, one proof per source is roughly sixteen
-times more expensive than a batched fold at that fan-in would be — which is
-the whole reason batching is worth building.
+number was chosen from a measurement on compiler 0.34.0: there, the proving
+key for such a batched fold stopped growing between fan-in 8 and 16, because
+PLONK pads to a power-of-two domain. That plateau is not re-established on
+compiler 0.37.0, where the key doubles from 8 to 16; the value is kept
+unchanged pending the batched fold. The
+[release record](../releases/v0.1.0.md) has both measurements. Today one
+source costs one proof, where a batched fold would cover sixteen sources in
+one — which is the whole reason batching is worth building.
 
 ## Aggregation is hierarchical, not a walk
 

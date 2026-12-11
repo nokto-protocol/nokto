@@ -26,10 +26,10 @@ Phase 1a is built and tested **at the simulator level**: the protocol
 composes, and the privacy properties hold at the state level — 229 tests,
 including the forgery each invariant exists to prevent.
 
-It has **not** been run against a devnet. Deployment is blocked upstream: the
-released client stack requires `compact-runtime` 0.16.0, this contract is
-compiled against 0.19.0, and the older compiler that emits 0.16.0 has no
-in-circuit Schnorr — which is the trust anchor of the design.
+It has **not** been run against a devnet. The contract is compiled against
+`compact-runtime` 0.22.0, the same version the released Midnight.js 6 client
+stack uses, and the end-to-end package type-checks against that stack — but
+deploy, proof generation and submission have not been run.
 
 So: the protocol logic is exercised and the privacy properties are asserted,
 but proof generation and transaction submission are not yet demonstrated.

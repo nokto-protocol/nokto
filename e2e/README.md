@@ -3,14 +3,13 @@
 Not published. This exercises what the simulator tests cannot: real proof
 generation and real transaction submission against a running node.
 
-> **Deployment is currently blocked upstream.** The released client stack wants
-> `compact-runtime` 0.16.0; our contract is compiled against 0.19.0, and the
-> older compiler that would emit 0.16.0 has no in-circuit Schnorr — which is the
-> trust anchor of the design. Full analysis, including the beta line that was
-> tried and why it is not ready:
+> **Not yet run on this stack.** This package targets Midnight.js 6, wallet
+> SDK 5 and `ledger-v9`, and type-checks against them in CI. It has not been run
+> against a network, so nothing here is yet evidence of behaviour. See
 > [`../docs/site/releases/v0.1.0.md`](../docs/site/releases/v0.1.0.md).
 
-What runs green today is the wallet path — real transactions, really confirmed.
+The wallet path ran green against a devnet on the previous, ledger 8 stack. It
+has not been repeated on this one.
 
 ## Start the network
 
@@ -34,17 +33,16 @@ wallet, registers the NIGHT for DUST generation, and prints a `DEPLOYER_SEED`.
 Everything here is local and disposable — the genesis seed is the dev preset's,
 not a secret, and no value on this network is real.
 
-## Deploy (blocked)
+## Deploy (not yet run)
 
 ```bash
 compact compile contracts/account/account.compact contracts/managed/account-zk
 DEPLOYER_SEED=<from setup> pnpm exec node --import tsx src/deploy.ts
 ```
 
-The `--zk` build takes about two minutes and produces prover and verifier keys
-for all thirteen circuits. The deploy step then fails on the runtime split above;
-it is kept because it is correct code against the API as it stands, and it is the
-thing to re-run when the versions meet.
+The `--zk` build takes under a minute on compiler 0.37.0 and produces prover and
+verifier keys for all thirteen circuits. The deploy step type-checks against the
+pinned client stack and has not been run.
 
 ## Note on witnesses
 

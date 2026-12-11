@@ -39,14 +39,15 @@ pnpm -r test
 `"private": true` to stop an accidental `npm publish`.** Remove that field only
 when publishing is actually intended — the names are unclaimed, and a 0.0.0
 alpha squatting them would be worse than nothing. Nothing in this repository
-publishes automatically; there is no CI.
+publishes automatically. CI (`.github/workflows/check.yml`, `contracts.yml`)
+checks and tests; it does not publish.
 
-**Not yet done:** the devnet level of the vertical slice, and it is **blocked upstream** —
-the released client stack wants `compact-runtime` 0.16.0 while our contract is compiled
-against 0.19.0, and the older compiler that emits 0.16.0 has no in-circuit Schnorr. See
-[the current release record](docs/site/releases/v0.1.0.md) before spending time on it.
-Proof generation and transaction submission are therefore unproven; say which level a result
-came from whenever reporting one.
+**Not yet done:** the devnet level of the vertical slice. The contracts compile with
+compiler 0.37.0 against `@midnight-ntwrk/compact-runtime` 0.22.0, the same runtime the
+released Midnight.js 6 client stack uses, and `e2e/` type-checks against it in CI — but it
+has never run against a network. Proof generation, transaction submission and deploy are
+unproven; say which level a result came from whenever reporting one. See
+[the current release record](docs/site/releases/v0.1.0.md).
 
 ## The Rules That Govern This Repository
 
@@ -125,9 +126,11 @@ the two unenforced entries as though the circuits guarantee them.
    income without bound and every downstream credit decision is poisoned. Enforced by
    `depth(source) < depth(principal)` — a cycle would need an account deeper than itself.
 2. **Bounded depth.** `MAX_DEPTH`, fixed at compile time.
-3. **Fan-in — measured, NOT enforced.** `MAX_FANIN` is **16**, measured, not chosen — the
-   proving key stops growing between 8 and 16 because PLONK pads to a power-of-two domain,
-   so a 16-way batch costs what an 8-way does. **Nothing in the shipped circuits checks it.**
+3. **Fan-in — measured, NOT enforced.** `MAX_FANIN` is **16**, chosen from a measurement on
+   compiler 0.34.0, where the proving key stopped growing between 8 and 16 because PLONK
+   pads to a power-of-two domain. That plateau is **not** re-established on 0.37.0, where the
+   key doubles from 8 to 16; 16 is kept unchanged pending the batched fold. See the release
+   record. **Nothing in the shipped circuits checks it.**
    `foldAggregate` folds one source per call, so fan-in into a principal is currently
    unbounded; depth is the only structural limit enforced. The constant describes the target
    for a batched fold that has not been built — see the header comment in

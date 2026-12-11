@@ -9,7 +9,7 @@ who decides.
 
 ## Before you start: this is alpha
 
-Unaudited, pre-1.0, and blocked from devnet deployment by an upstream version split.
+Unaudited, pre-1.0, and not yet deployed to any network.
 Interfaces will change. The README says this at length and it is not marketing
 caution — if you are planning work that depends on the signed message layout or the
 predicate registry staying still, talk to us in an issue first, because they will
@@ -79,7 +79,7 @@ ecosystem moves faster than any of our memories of it.
   invariant exists to prevent — see `contracts/test/` for the pattern. A test that
   only proves the happy path proves very little here.
 - **Says which level it was verified at.** Simulator, compiled, or executed against
-  a devnet are three different claims. Deployment is currently blocked upstream, so
+  a devnet are three different claims. Deployment has not yet been demonstrated, so
   most results are simulator-level; say so rather than leaving a reader to assume
   more.
 - **No real data.** Test data is generated, never sanitised from something real.
