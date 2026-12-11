@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   assertLanguagePragmas,
   assertMidnightDepsPinned,
+  assertMidnightScopes,
   assertNpmPins,
   assertRootFields,
   parsePragma,
@@ -83,11 +84,25 @@ async function collectPragmaSites() {
 // beside the name. See assertMidnightDepsPinned for when that is right.
 const UNPINNED_MIDNIGHT_DEPS = [];
 
+// The only Midnight packages that may be declared under the old
+// @midnight-ntwrk/ scope. Every other Midnight dependency is declared under
+// @midnightntwrk/; see assertMidnightScopes. Each entry is { name, reason },
+// and the reason is the evidence the old name is still the right one.
+const OLD_SCOPE_ALLOWED = [
+  {
+    name: '@midnight-ntwrk/compact-runtime',
+    reason:
+      'the compiler-generated contract code imports @midnight-ntwrk/compact-runtime; ' +
+      '@midnightntwrk/compact-runtime exists on npm, but generated code does not import it',
+  },
+];
+
 const toolchain = parseToolchain(await readJson('toolchain.json'));
 const depSites = await collectDepSites();
 
 assertNpmPins(toolchain, depSites);
 assertMidnightDepsPinned(toolchain, depSites, UNPINNED_MIDNIGHT_DEPS);
+assertMidnightScopes(depSites, OLD_SCOPE_ALLOWED);
 assertLanguagePragmas(toolchain, await collectPragmaSites());
 assertRootFields(toolchain, await readJson('package.json'));
 

@@ -1,10 +1,13 @@
 import { Buffer } from 'node:buffer';
-import { NodeZkConfigProvider } from '@midnight-ntwrk/midnight-js-node-zk-config-provider';
-import { httpClientProofProvider } from '@midnight-ntwrk/midnight-js-http-client-proof-provider';
-import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
-import { levelPrivateStateProvider } from '@midnight-ntwrk/midnight-js-level-private-state-provider';
-import { setNetworkId } from '@midnight-ntwrk/midnight-js-network-id';
-import type { WalletFacade } from '@midnight-ntwrk/wallet-sdk-facade';
+import { NodeZkConfigProvider } from '@midnightntwrk/midnight-js-node-zk-config-provider';
+import { httpClientProofProvider } from '@midnightntwrk/midnight-js-http-client-proof-provider';
+import { indexerPublicDataProvider } from '@midnightntwrk/midnight-js-indexer-public-data-provider';
+import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
+import {
+  createLedger9MidnightProvider,
+  createLedger9WalletProvider,
+} from '@midnightntwrk/midnight-js-types';
+import type { WalletFacade } from '@midnightntwrk/wallet-sdk-facade';
 import {
   INDEXER_HTTP,
   INDEXER_WS,
@@ -13,15 +16,20 @@ import {
   type buildKeysFromSeed,
 } from './wallet.js';
 
-setNetworkId(NETWORK_ID as never);
-
 /**
  * Bridge the wallet to the shape midnight-js expects.
  *
  * Balancing, signing, and submission all stay inside the wallet — the providers
  * only hand it work. Nothing here holds a key.
+ *
+ * Ledger 9 only: the account contract is compiled for compact-runtime 0.22.0,
+ * which deploys on ledger 9. Transactions cross between Midnight.js and the
+ * wallet as bytes, because each side seals its own transaction handle.
+ *
+ * `K` is the contract's provable circuit ids, so the zk config provider is
+ * typed for the contract the providers will deploy.
  */
-export function buildProviders(
+export function buildProviders<K extends string>(
   wallet: WalletFacade,
   keys: ReturnType<typeof buildKeysFromSeed>,
   zkConfigPath: string,
@@ -29,7 +37,7 @@ export function buildProviders(
   /** Scopes the local state store, so two accounts cannot read each other's. */
   accountId: string,
 ) {
-  const zkConfigProvider = new NodeZkConfigProvider(zkConfigPath);
+  const zkConfigProvider = new NodeZkConfigProvider<K>(zkConfigPath);
 
   return {
     privateStateProvider: levelPrivateStateProvider({
@@ -42,29 +50,30 @@ export function buildProviders(
     }),
     publicDataProvider: indexerPublicDataProvider(INDEXER_HTTP, INDEXER_WS),
     zkConfigProvider,
-    // The beta line resolves verifier keys through the zk config provider, so
-    // the proof provider needs it rather than a bare URL.
-    proofProvider: httpClientProofProvider(PROOF_SERVER_URL),
+    // Midnight.js 6 resolves verifier keys through the zk config provider, so
+    // the proof provider takes it alongside the URL, in one options object.
+    proofProvider: httpClientProofProvider({ url: PROOF_SERVER_URL, zkConfigProvider }),
 
-    walletProvider: {
+    walletProvider: createLedger9WalletProvider({
       getCoinPublicKey: () => keys.shieldedSecretKeys.coinPublicKey,
       getEncryptionPublicKey: () => keys.shieldedSecretKeys.encryptionPublicKey,
-      async balanceTx(tx: unknown, ttl?: Date) {
-        const balanced = await wallet.balanceUnboundTransaction(
-          tx as never,
-          { shieldedSecretKeys: keys.shieldedSecretKeys, dustSecretKey: keys.dustSecretKey },
+      async balanceTx(tx, ttl) {
+        // The facade holds the keys it was started with; balancing takes none.
+        const recipe = await wallet.balanceUnboundTransaction(
+          wallet.adoptTransaction(tx.serialize(), 'Unbound'),
           { ttl: ttl ?? new Date(Date.now() + 60 * 60 * 1000) },
         );
-        const signed = await wallet.signUnboundTransaction(balanced as never, (p: Uint8Array) =>
-          keys.unshieldedKeystore.signData(p),
-        );
-        return (await wallet.finalizeTransaction(signed as never)) as never;
+        const signed = await wallet.signRecipe(recipe, keys.unshieldedKeystore.signDataAsync);
+        return wallet.finalizeRecipe(signed);
       },
-    },
+    }),
 
-    midnightProvider: {
-      submitTx: (tx: unknown) => wallet.submitTransaction(tx as never),
-    },
+    midnightProvider: createLedger9MidnightProvider((tx) =>
+      wallet.submitTransaction(wallet.adoptTransaction(tx.serialize(), 'Finalized')),
+    ),
+
+    // Midnight.js 6 has no global network id: it is carried on the provider set.
+    config: { networkId: NETWORK_ID, ttlSeconds: 60 * 60 },
   };
 }
 

@@ -1,11 +1,11 @@
 import { Buffer } from 'node:buffer';
-import { generateRandomSeed } from '@midnight-ntwrk/wallet-sdk-hd';
-import type { CombinedTokenTransfer, UtxoWithMeta } from '@midnight-ntwrk/wallet-sdk-facade';
-import * as ledger from '@midnight-ntwrk/ledger-v8';
+import { generateRandomSeed } from '@midnightntwrk/wallet-sdk-hd';
+import type { CombinedTokenTransfer, UtxoWithMeta } from '@midnightntwrk/wallet-sdk-facade';
+import * as ledger from '@midnightntwrk/ledger-v9';
 import {
   MidnightBech32m,
   UnshieldedAddress,
-} from '@midnight-ntwrk/wallet-sdk-address-format';
+} from '@midnightntwrk/wallet-sdk-address-format';
 import { firstValueFrom } from 'rxjs';
 import { filter, timeout } from 'rxjs/operators';
 import {
@@ -41,14 +41,11 @@ async function main() {
   const outputs: CombinedTokenTransfer[] = [
     { type: 'unshielded', outputs: [{ type: NIGHT, receiverAddress: recipient, amount: FUND_AMOUNT }] },
   ];
-  const recipe = await genesisWallet.transferTransaction(
-    outputs,
-    { shieldedSecretKeys: genesis.shieldedSecretKeys, dustSecretKey: genesis.dustSecretKey },
-    { ttl: new Date(Date.now() + 60 * 60 * 1000), payFees: true },
-  );
-  const signed = await genesisWallet.signRecipe(recipe, (p) =>
-    genesis.unshieldedKeystore.signData(p),
-  );
+  const recipe = await genesisWallet.transferTransaction(outputs, {
+    ttl: new Date(Date.now() + 60 * 60 * 1000),
+    payFees: true,
+  });
+  const signed = await genesisWallet.signRecipe(recipe, genesis.unshieldedKeystore.signDataAsync);
   const fundTx = await genesisWallet.submitTransaction(await genesisWallet.finalizeRecipe(signed));
   console.log(`fund tx: ${fundTx}`);
   await genesisWallet.stop();
@@ -82,7 +79,7 @@ async function main() {
   const reg = await deployerWallet.registerNightUtxosForDustGeneration(
     utxos,
     deployer.unshieldedKeystore.getPublicKey(),
-    (p) => deployer.unshieldedKeystore.signData(p),
+    deployer.unshieldedKeystore.signDataAsync,
   );
   console.log(`dust registration tx: ${await deployerWallet.submitTransaction(await deployerWallet.finalizeRecipe(reg))}`);
 

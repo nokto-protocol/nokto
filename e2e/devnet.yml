@@ -1,0 +1,89 @@
+# Local Midnight devnet for the e2e package. Development only.
+#
+#   docker compose -f e2e/devnet.yml up -d
+#
+# Three images, all on the ledger 9 line:
+#   node           midnight-node 2.1.101 — the ledger 9 hard-fork release (runtime
+#                  spec_version 2001100), run with the `dev` preset: a single-node
+#                  chain, genesis chainspec "Midnight Undeployed".
+#   indexer        indexer-standalone 4.4.101 — chain indexer, API and wallet indexer in
+#                  one process, SQLite inside the container. Supports node 2.1.101 with
+#                  ledger 9.1.0.1.
+#   proof-server   proof-server 9.0.2 — from the midnight-ledger release
+#                  proof-server-9.0.2.
+#
+# The versions come from the upstream release notes and tags. The environment variables,
+# ports and the indexer healthcheck below were read in the upstream source at those
+# tags; the node healthcheck was not (see the node service). None of it has been run. This stack has not been brought up, and nothing has been executed
+# against it from this package.
+#
+# Every value in this file is a development placeholder, not a secret. The indexer
+# secret is the public example value from the indexer's own documentation; the block
+# beneficiary is the public dev-preset value. Neither protects anything, and no value
+# on this network is real. Do not reuse either elsewhere.
+#
+# Ports: node 9944, indexer 8088, proof server 6300 — the ports e2e/src/wallet.ts uses.
+
+name: midnight-devnet
+
+services:
+  node:
+    image: midnightntwrk/midnight-node:2.1.101
+    container_name: midnight-node
+    ports:
+      - '9944:9944'
+    # UNVERIFIED healthcheck. curl is installed in the node image (images/node/Dockerfile
+    # at node-2.1.101), but that the RPC port serves /health is not source-verified: the
+    # only upstream use of this exact check is a compose file that comments it as an
+    # assumption.
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9944/health']
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    environment:
+      CFG_PRESET: 'dev'
+      SIDECHAIN_BLOCK_BENEFICIARY: '04bcf7ad3be7a5c790460be82a713af570f22e0f801f6659ab8e84a52be6969e'
+
+  indexer:
+    image: midnightntwrk/indexer-standalone:4.4.101
+    container_name: midnight-indexer
+    ports:
+      - '8088:8088'
+    environment:
+      RUST_LOG: 'indexer=info,chain_indexer=info,indexer_api=info,wallet_indexer=info,indexer_common=info,fastrace_opentelemetry=off,info'
+      APP__APPLICATION__NETWORK_ID: 'undeployed'
+      APP__INFRA__NODE__URL: 'ws://node:9944'
+      # Required, non-empty. The standalone binary includes the SPO indexer; the node URL
+      # defaults to localhost, which is not the node container. This does not switch the
+      # SPO indexer off: at v4.4.101 its background stake-refresh task (period_secs 900)
+      # still runs, and there is no switch to disable it. An id with no network prefix
+      # falls back to https://cardano-preview.blockfrost.io/api/v0 (spo_client.rs,
+      # blockfrost_base_url), so if pools are stored the task may send this placeholder
+      # there and log failures. Harmless, but not strictly offline.
+      APP__INFRA__SPO_NODE__URL: 'ws://node:9944'
+      APP__INFRA__SPO_NODE__BLOCKFROST_ID: 'dummy-not-using-spo'
+      # Public dev value, the example from the indexer's README. It decodes to 33 bytes;
+      # the indexer requires at least 32 and keys on the first 32 (indexer-common cipher.rs).
+      APP__INFRA__SECRET: '303132333435363738393031323334353637383930313233343536373839303132'
+    healthcheck:
+      test: ['CMD-SHELL', 'cat /var/run/indexer-standalone/running']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    depends_on:
+      node:
+        condition: service_healthy
+
+  proof-server:
+    image: midnightntwrk/proof-server:9.0.2
+    container_name: midnight-proof-server
+    ports:
+      - '6300:6300'
+    environment:
+      RUST_BACKTRACE: 'full'
+      # Verbose logging: the clap attribute `env = "MIDNIGHT_PROOF_SERVER_VERBOSE"` on
+      # `verbose` in proof-server/src/main.rs at proof-server-9.0.2.
+      MIDNIGHT_PROOF_SERVER_VERBOSE: 'true'

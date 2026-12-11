@@ -8,9 +8,9 @@
  * records are frozen by design and never re-checked.
  *
  * Only pins this repository actually controls live here. Transitive versions
- * a record cites — @midnight-ntwrk/ledger, zswap, onchain-runtime — are
- * `observed` in the record and never asserted, so a lockfile refresh cannot
- * fail a build over something we do not choose.
+ * a record cites — @midnightntwrk/ledger-v8, @midnightntwrk/onchain-runtime-v4
+ * — are `observed` in the record and never asserted, so a lockfile refresh
+ * cannot fail a build over something we do not choose.
  */
 export interface CompactPins {
   /** `compact --version`, minus the "compact " prefix. */
@@ -157,12 +157,84 @@ export function assertNpmPins(tc: Toolchain, sites: DepSite[]): void {
   }
 }
 
-/** The npm scope every package published by Midnight lives under. */
-export const MIDNIGHT_SCOPE = '@midnight-ntwrk/';
+/** Midnight's original npm scope, which upstream is moving packages off. */
+export const OLD_MIDNIGHT_SCOPE = '@midnight-ntwrk/';
+
+/** The scope Midnight republishes its packages under. */
+export const NEW_MIDNIGHT_SCOPE = '@midnightntwrk/';
 
 /**
- * The other direction from `assertNpmPins`: every direct `@midnight-ntwrk/*`
- * dependency the workspace declares must be pinned by the manifest.
+ * The npm scopes Midnight publishes under. Upstream is moving from
+ * `@midnight-ntwrk/` to `@midnightntwrk/`, and the move is partial for a
+ * consumer: a package can exist under both while something it must interoperate
+ * with still imports the old name. A workspace may therefore mix both, and a
+ * check that knew only one scope would stop seeing part of the stack.
+ */
+export const MIDNIGHT_SCOPES = [OLD_MIDNIGHT_SCOPE, NEW_MIDNIGHT_SCOPE] as const;
+
+/** Whether `name` is published by Midnight, under either scope. */
+export function isMidnightPackage(name: string): boolean {
+  return MIDNIGHT_SCOPES.some((scope) => name.startsWith(scope));
+}
+
+/** A package that may still be declared under the old scope, and why. */
+export interface OldScopeAllowance {
+  /** Full package name, under `@midnight-ntwrk/`. */
+  name: string;
+  reason: string;
+}
+
+/**
+ * Midnight dependencies are declared under `@midnightntwrk/` unless the old
+ * name is explicitly allowed. A deprecated old name still resolves on npm, so
+ * nothing else fails: the workspace would keep installing a package that gets
+ * no further releases and every pin check would stay green. Allowing rather
+ * than listing what moved means a package that moves upstream later is caught
+ * without anyone having to notice first.
+ *
+ * The same package name may also not be declared under both scopes: two copies
+ * of one Midnight package in a tree is a version split no pin check can see.
+ */
+export function assertMidnightScopes(
+  sites: DepSite[],
+  allowedOldScope: readonly OldScopeAllowance[],
+): void {
+  const allowed = new Set(allowedOldScope.map((a) => a.name));
+  for (const site of sites) {
+    if (!site.name.startsWith(OLD_MIDNIGHT_SCOPE) || allowed.has(site.name)) continue;
+    const successor = NEW_MIDNIGHT_SCOPE + site.name.slice(OLD_MIDNIGHT_SCOPE.length);
+    throw new Error(
+      `${site.pkg}/package.json ${site.field} declares ${site.name}, which is not allowed ` +
+        `under ${OLD_MIDNIGHT_SCOPE}. Use ${NEW_MIDNIGHT_SCOPE} (${successor}), or allow the ` +
+        `old name with the reason beside it.`,
+    );
+  }
+
+  const scopesBySuffix = new Map<string, Map<string, DepSite>>();
+  for (const site of sites) {
+    const scope = MIDNIGHT_SCOPES.find((s) => site.name.startsWith(s));
+    if (!scope) continue;
+    const suffix = site.name.slice(scope.length);
+    const seen = scopesBySuffix.get(suffix) ?? new Map<string, DepSite>();
+    seen.set(scope, site);
+    scopesBySuffix.set(suffix, seen);
+  }
+  for (const [suffix, seen] of scopesBySuffix) {
+    const old = seen.get(OLD_MIDNIGHT_SCOPE);
+    const neu = seen.get(NEW_MIDNIGHT_SCOPE);
+    if (!old || !neu) continue;
+    throw new Error(
+      `${suffix} is declared under both scopes: ${old.pkg}/package.json ${old.field} declares ` +
+        `${old.name}, and ${neu.pkg}/package.json ${neu.field} declares ${neu.name}. ` +
+        `Declare it under one scope only.`,
+    );
+  }
+}
+
+/**
+ * The other direction from `assertNpmPins`: every direct dependency under a
+ * Midnight scope (`@midnight-ntwrk/*` or `@midnightntwrk/*`) the workspace
+ * declares must be pinned by the manifest.
  *
  * Without this, a new Midnight dependency can be added at any version and
  * every check stays green — the manifest would describe a shrinking fraction
@@ -185,7 +257,7 @@ export function assertMidnightDepsPinned(
   const pinned = new Set(Object.keys(tc.npm));
   const exempted = new Set(exempt);
   for (const site of sites) {
-    if (!site.name.startsWith(MIDNIGHT_SCOPE)) continue;
+    if (!isMidnightPackage(site.name)) continue;
     if (pinned.has(site.name) || exempted.has(site.name)) continue;
     throw new Error(
       `${site.pkg}/package.json ${site.field} declares ${site.name}@${site.version}, but ` +

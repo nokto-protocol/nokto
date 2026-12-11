@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   assertLanguagePragmas,
   assertMidnightDepsPinned,
+  assertMidnightScopes,
   assertNpmPins,
   assertRootFields,
+  isMidnightPackage,
   parsePragma,
   parseToolchain,
 } from '../src/toolchain.js';
@@ -66,6 +68,71 @@ describe('assertNpmPins', () => {
   });
 });
 
+describe('isMidnightPackage', () => {
+  it('recognises both Midnight scopes', () => {
+    expect(isMidnightPackage('@midnight-ntwrk/compact-runtime')).toBe(true);
+    expect(isMidnightPackage('@midnightntwrk/ledger-v9')).toBe(true);
+  });
+
+  it('rejects other names', () => {
+    expect(isMidnightPackage('@midnight/foo')).toBe(false);
+    expect(isMidnightPackage('effect')).toBe(false);
+  });
+});
+
+describe('assertMidnightScopes', () => {
+  const allowed = [{ name: '@midnight-ntwrk/compact-runtime', reason: 'generated code imports it' }];
+  const site = (pkg: string, name: string) => ({ pkg, field: 'dependencies', name, version: '1.0.0' });
+
+  it('passes an allow-listed old-scope pin', () => {
+    const sites = [site('contracts', '@midnight-ntwrk/compact-runtime')];
+    expect(() => assertMidnightScopes(sites, allowed)).not.toThrow();
+  });
+
+  it('rejects an old-scope pin that is not allow-listed, and names the new scope', () => {
+    const sites = [site('e2e', '@midnight-ntwrk/midnight-js-utils')];
+    const run = () => assertMidnightScopes(sites, allowed);
+    expect(run).toThrow(/@midnight-ntwrk\/midnight-js-utils/);
+    expect(run).toThrow(/@midnightntwrk\/midnight-js-utils/);
+    expect(run).toThrow(/e2e/);
+  });
+
+  it('rejects one package declared under both scopes, even when the old name is allowed', () => {
+    const sites = [
+      site('contracts', '@midnight-ntwrk/compact-runtime'),
+      site('e2e', '@midnightntwrk/compact-runtime'),
+    ];
+    const run = () => assertMidnightScopes(sites, allowed);
+    expect(run).toThrow(/compact-runtime is declared under both scopes/);
+    expect(run).toThrow(/contracts.*e2e/s);
+  });
+
+  it('passes a mixed workspace of allowed old-scope and new-scope pins', () => {
+    const sites = [
+      site('contracts', '@midnight-ntwrk/compact-runtime'),
+      site('e2e', '@midnight-ntwrk/compact-runtime'),
+      site('e2e', '@midnightntwrk/compact-js'),
+      site('e2e', '@midnightntwrk/ledger-v9'),
+      site('e2e', 'effect'),
+    ];
+    expect(() => assertMidnightScopes(sites, allowed)).not.toThrow();
+  });
+
+  it('finds the offending entry among several', () => {
+    const sites = [
+      site('contracts', '@midnight-ntwrk/compact-runtime'),
+      site('e2e', '@midnightntwrk/compact-js'),
+      site('e2e', '@midnight-ntwrk/midnight-js-utils'),
+    ];
+    expect(() => assertMidnightScopes(sites, allowed)).toThrow(/midnight-js-utils/);
+  });
+
+  it('rejects every old-scope pin when nothing is allowed', () => {
+    const sites = [site('contracts', '@midnight-ntwrk/compact-runtime')];
+    expect(() => assertMidnightScopes(sites, [])).toThrow(/not allowed/);
+  });
+});
+
 describe('assertMidnightDepsPinned', () => {
   const wallet = {
     pkg: 'e2e',
@@ -97,6 +164,15 @@ describe('assertMidnightDepsPinned', () => {
         '@midnight-ntwrk/wallet-sdk-facade',
       ]),
     ).not.toThrow();
+  });
+
+  it('flags an unpinned @midnightntwrk dependency', () => {
+    const sites = [
+      { pkg: 'e2e', field: 'dependencies', name: '@midnightntwrk/ledger-v9', version: '1.0.2' },
+    ];
+    expect(() => assertMidnightDepsPinned(parseToolchain(manifest), sites)).toThrow(
+      /@midnightntwrk\/ledger-v9/,
+    );
   });
 
   // Only the Midnight scope is volatile enough to be worth pinning this way.

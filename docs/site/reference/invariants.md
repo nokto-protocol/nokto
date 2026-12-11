@@ -26,15 +26,16 @@ current status of both.
   Enforced by asserting depth stays within it wherever an account's depth
   may increase, in `createComposition`.
 - **INV-3** Bounded fan-in — not enforced. Fan-in into a principal MUST be
-  bounded. `MAX_FANIN = 16` is measured, not
-  chosen: the proving key for a *batched* fold circuit stops growing
-  between fan-in 8 and 16, because PLONK pads to a power-of-two domain. But
-  that batched circuit is not built. Today `foldAggregate` folds one source
-  per call with no count of calls per principal, so fan-in into a principal
-  is unbounded in-circuit — only depth (`INV-2`) limits the graph. See
-  [Conformance](conformance.md) for the standing gap and
-  [Composition](../concepts/composition.md) for what is and isn't checked
-  today.
+  bounded. `MAX_FANIN = 16` was chosen from a measurement on compiler
+  0.34.0, where the proving key for a *batched* fold circuit stopped growing
+  between fan-in 8 and 16, because PLONK pads to a power-of-two domain. That
+  plateau is not re-established on compiler 0.37.0, and the value is kept
+  unchanged pending the batched fold. That batched circuit is not built.
+  Today `foldAggregate` folds one source per call with no count of calls per
+  principal, so fan-in into a principal is unbounded in-circuit — only depth
+  (`INV-2`) limits the graph. See [Conformance](conformance.md) for the
+  standing gap and [Composition](../concepts/composition.md) for what is and
+  isn't checked today.
 - **INV-4** Conservation. Entitlement weights leaving a source MUST NOT
   exceed 100%. A source cannot promise away more than it earns. Enforced in
   `createComposition` by asserting that a source's total outgoing
