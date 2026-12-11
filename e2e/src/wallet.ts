@@ -24,8 +24,9 @@ import * as ledger from '@midnightntwrk/ledger-v9';
 export const NETWORK_ID = 'undeployed';
 export const NODE_URL = 'ws://localhost:9944';
 export const PROOF_SERVER_URL = 'http://localhost:6300';
-// The /api/v4 indexer path is carried over from the ledger 8 run. It is
-// unverified for ledger 9: no ledger 9 indexer has been run against this code.
+// The /api/v4 path was read in the indexer source at tag v4.4.101: api.rs nests
+// the v4 app at "/api/v4", and api/v4.rs routes "/graphql" (POST) and
+// "/graphql/ws" (GET). Source-read only; no indexer has been run against this code.
 export const INDEXER_HTTP = 'http://localhost:8088/api/v4/graphql';
 export const INDEXER_WS = 'ws://localhost:8088/api/v4/graphql/ws';
 
