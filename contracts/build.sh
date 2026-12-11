@@ -35,7 +35,9 @@ check_version() {
 
 expected_cli="$(pin cli)"
 expected_compiler="$(pin compiler)"
-semver() { head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1; }
+# || true: under pipefail a no-match would exit here, before check_version can
+# say what it expected.
+semver() { head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true; }
 actual_cli="$(compact --version | semver)"
 actual_compiler="$(compact compile --version | semver)"
 

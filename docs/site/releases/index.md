@@ -41,4 +41,4 @@ of a moment, and the moment does not move.
 
 | Version | Date | Status | Summary |
 |---|---|---|---|
-| [v0.1.0](v0.1.0.md) | 2026-08-31 | Current | First record. Phase 1a at the simulator level; five load-bearing assumptions confirmed by execution. Re-verified 2026-12-10 on the ledger 9 toolchain; proof generation, submission and deploy not yet demonstrated. |
+| [v0.1.0](v0.1.0.md) | 2026-08-31 | Current | First record. Phase 1a at the simulator level; five load-bearing assumptions confirmed on the simulator. Re-verified 2026-12-10 on the ledger 9 toolchain; proof generation, submission and deploy not yet demonstrated. |

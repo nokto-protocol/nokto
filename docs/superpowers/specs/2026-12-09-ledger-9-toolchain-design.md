@@ -175,7 +175,13 @@ done. No stage starts until the previous commit is green.
   same style as `UNPINNED_MIDNIGHT_DEPS`. `compact-runtime` is deliberately not on it (see
   Constraints). *(Adjusted in stage 3, minor: the list also names `ledger-v9` and the seven
   `wallet-sdk-*` packages. They carry no deprecation notice, but their dependents import the
-  new scope, which is the same reason.)*
+  new scope, which is the same reason.)* *(Superseded at final review: a list of moved packages
+  misses any package not yet written onto it — `midnight-js-utils`, `midnight-js-protocol`,
+  `midnight-js-fetch-zk-config-provider` and `midnight-js-network-id` are all deprecated "Moved
+  to @midnightntwrk/…" and none was listed. The check is now an allow-list:
+  `assertMidnightScopes` rejects every `@midnight-ntwrk/*` dependency except the names in
+  `OLD_SCOPE_ALLOWED` in `scripts/check-toolchain.mjs` — today only `compact-runtime`, with its
+  reason beside it — and rejects one package name declared under both scopes.)*
 - The rejection only fires on stage 3's pins. At stage 1, today's old-scope pins of moved
   packages must still pass, or the stage-1 commit could not be green. The builder decides how:
   for example, the list starts empty and stage 3 fills it, or the rule is written in stage 1

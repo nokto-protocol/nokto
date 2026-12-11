@@ -39,7 +39,11 @@ jobs:
       #
       # The CLI is pinned like the compiler: each compact-v<version> release
       # carries its own installer, which installs that version, not latest.
+      # shell: bash runs with -eo pipefail, so a renamed or missing release tag
+      # (curl -f on a 404) fails loudly at this step rather than piping an
+      # error page into sh.
       - name: Install the Compact toolchain
+        shell: bash
         run: |
           if ! command -v compact >/dev/null 2>&1; then
             cli="$(node -p "require('./toolchain.json').compact.cli")"
@@ -52,13 +56,20 @@ jobs:
       # against toolchain.json and fails if they disagree, so tracking latest
       # here would turn every upstream release into a red build on an unrelated
       # pull request.
+      #
+      # compact update and compact compile can reach the GitHub API.
+      # Authenticated reads avoid the shared anonymous rate limit.
       - name: Pin the compiler
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: compact update "$(node -p "require('./toolchain.json').compact.compiler")"
 
       # No --zk: proving-key generation is minutes per circuit and the suite is
       # behavioural. This is why results from it are simulator-level, which is
       # what CONTRIBUTING.md asks contributors to say about their own.
       - run: ./contracts/build.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - run: pnpm --filter contracts test
 
@@ -67,6 +78,8 @@ jobs:
       # --skip-zk skips only proving-key generation (compact compile --help),
       # and the typecheck reads only the generated TypeScript.
       - name: Compile the account contract for the e2e typecheck
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: compact compile --skip-zk contracts/account/account.compact contracts/managed/account-zk
 
       - run: pnpm --filter e2e typecheck

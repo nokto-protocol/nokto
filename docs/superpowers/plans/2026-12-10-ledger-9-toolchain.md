@@ -133,8 +133,8 @@ task, especially *Constraints*, *When the work contradicts a rule*, and *Anti-go
   `compact --help`; do not recall flags), compile `account/account.compact` to a scratch
   directory outside the repo, and grep its `contract/index.js` for `compact-runtime`.
   Expected: `@midnight-ntwrk/compact-runtime`. If it imports `@midnightntwrk/compact-runtime`,
-  **stop**: this is a significant contradiction (spec, *Constraints*). Record it in the
-  workspace's `UPSTREAM-FINDINGS.md` and take the options to the maintainer.
+  **stop**: this is a significant contradiction (spec, *Constraints*). Record it as an
+  upstream finding (an issue upstream) and take the options to the maintainer.
 
 - [ ] **Step 3: Install CLI 0.5.3 and record** `compact --version` and `compact compile
   --version`, plus the language version the toolchain reports.

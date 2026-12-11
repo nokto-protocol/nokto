@@ -50,8 +50,8 @@ export function buildProviders<K extends string>(
     }),
     publicDataProvider: indexerPublicDataProvider(INDEXER_HTTP, INDEXER_WS),
     zkConfigProvider,
-    // The beta line resolves verifier keys through the zk config provider, so
-    // the proof provider needs it rather than a bare URL.
+    // Midnight.js 6 resolves verifier keys through the zk config provider, so
+    // the proof provider takes it alongside the URL, in one options object.
     proofProvider: httpClientProofProvider({ url: PROOF_SERVER_URL, zkConfigProvider }),
 
     walletProvider: createLedger9WalletProvider({
